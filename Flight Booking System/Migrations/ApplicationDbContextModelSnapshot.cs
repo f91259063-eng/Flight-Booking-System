@@ -64,7 +64,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("ActivityLogs", (string)null);
+                    b.ToTable("ActivityLogs");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.AirPort", b =>
@@ -92,7 +92,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("cityId");
 
-                    b.ToTable("AirPorts", (string)null);
+                    b.ToTable("AirPorts");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Aircraft", b =>
@@ -121,7 +121,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("AirlineId");
 
-                    b.ToTable("Aircrafts", (string)null);
+                    b.ToTable("Aircrafts");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.AircraftClass", b =>
@@ -152,7 +152,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("ClassId");
 
-                    b.ToTable("AircraftClasses", (string)null);
+                    b.ToTable("AircraftClasses");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Airline", b =>
@@ -182,7 +182,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Airlines", (string)null);
+                    b.ToTable("Airlines");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Booking", b =>
@@ -224,7 +224,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("ApplicationUserId");
 
-                    b.ToTable("Bookings", (string)null);
+                    b.ToTable("Bookings");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Class", b =>
@@ -244,7 +244,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Classes", (string)null);
+                    b.ToTable("Classes");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Flight", b =>
@@ -274,8 +274,8 @@ namespace Flight_Booking_System.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<bool>("FlightStatus")
-                        .HasColumnType("bit");
+                    b.Property<int>("FlightStatus")
+                        .HasColumnType("int");
 
                     b.Property<int>("RouteId")
                         .HasColumnType("int");
@@ -288,7 +288,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("RouteId");
 
-                    b.ToTable("Flights", (string)null);
+                    b.ToTable("Flights");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Identity.ApplicationUser", b =>
@@ -396,7 +396,6 @@ namespace Flight_Booking_System.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("NationalID")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("PassportNumber")
@@ -410,7 +409,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Passengers", (string)null);
+                    b.ToTable("Passengers");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Payment", b =>
@@ -440,7 +439,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("BookingId");
 
-                    b.ToTable("Payments", (string)null);
+                    b.ToTable("Payments");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Rewards.RewardAccount", b =>
@@ -478,7 +477,7 @@ namespace Flight_Booking_System.Migrations
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("RewardAccounts", null, t =>
+                    b.ToTable("RewardAccounts", t =>
                         {
                             t.HasCheckConstraint("CK_RewardAccount_AvailablePoints", "[AvailablePoints] >= 0");
 
@@ -528,7 +527,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("RewardTransactions", null, t =>
+                    b.ToTable("RewardTransactions", t =>
                         {
                             t.HasCheckConstraint("CK_RewardTransaction_Points", "[Points] > 0");
                         });
@@ -557,7 +556,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("ToAirportId");
 
-                    b.ToTable("Routes", (string)null);
+                    b.ToTable("Routes");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Seat", b =>
@@ -579,7 +578,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("AircraftClassId");
 
-                    b.ToTable("Seats", (string)null);
+                    b.ToTable("Seats");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Setting", b =>
@@ -590,6 +589,9 @@ namespace Flight_Booking_System.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("BookingCutoffHours")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("LastUpdated")
                         .HasColumnType("datetime2");
 
@@ -598,7 +600,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("settings", (string)null);
+                    b.ToTable("settings");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.city", b =>
@@ -615,7 +617,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Cities", (string)null);
+                    b.ToTable("Cities");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -784,7 +786,7 @@ namespace Flight_Booking_System.Migrations
 
                     b.HasIndex("SeatId");
 
-                    b.ToTable("Tickets", (string)null);
+                    b.ToTable("Tickets");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.ActivityLog", b =>

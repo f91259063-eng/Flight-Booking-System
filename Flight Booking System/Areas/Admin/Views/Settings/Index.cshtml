@@ -1,0 +1,77 @@
+﻿@model Flight_Booking_System.ViewModels.Admin.SettingsViewModel
+
+@{
+    ViewData["Title"] = "System Settings";
+}
+
+<div class="container-fluid py-4">
+
+    <h2 class="mb-4">System Settings</h2>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["Success"]
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            <form asp-area="Admin"
+                  asp-controller="Settings"
+                  asp-action="Index"
+                  method="post">
+
+                @Html.AntiForgeryToken()
+
+                <div asp-validation-summary="ModelOnly"
+                     class="text-danger mb-3">
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="PricePerKm"
+                           class="form-label"></label>
+
+                    <input asp-for="PricePerKm"
+                           class="form-control"
+                           type="number"
+                           step="0.01" />
+
+                    <span asp-validation-for="PricePerKm"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="BookingCutoffHours"
+                           class="form-label"></label>
+
+                    <input asp-for="BookingCutoffHours"
+                           class="form-control"
+                           type="number"
+                           min="1"
+                           max="720" />
+
+                    <span asp-validation-for="BookingCutoffHours"
+                          class="text-danger"></span>
+
+                    <small class="text-muted">
+                        Online booking will stop this many hours
+                        before flight departure.
+                    </small>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Save Settings
+                </button>
+
+            </form>
+
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

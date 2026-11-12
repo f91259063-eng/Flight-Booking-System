@@ -9,5 +9,10 @@
 
         // تاريخ آخر تحديث للسعر
         public DateTime LastUpdated { get; set; }
+
+        public int BookingCutoffHours { get; set; } = 24;
+
+
+
     }
 }
