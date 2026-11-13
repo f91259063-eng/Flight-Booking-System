@@ -5,6 +5,7 @@ using Flight_Booking_System.Models.Identity;
 using Flight_Booking_System.ModelsServices;
 using Flight_Booking_System.Repositories;
 using Flight_Booking_System.Services;
+using Flight_Booking_System.Services.Notifications;
 using Flight_Booking_System.Services.Rewards;
 
 using Microsoft.AspNetCore.Identity;
@@ -98,7 +99,9 @@ namespace Flight_Booking_System
             builder.Services.AddScoped<DistanceCalculatorService>();
 
             builder.Services.AddScoped<ISeatService, SeatService>();
-
+            builder.Services.AddScoped<
+    INotificationService,
+    NotificationService>();
 
             // =====================================================
             // REWARD POINTS

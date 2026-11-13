@@ -1,4 +1,22 @@
-﻿
+﻿@using Microsoft.AspNetCore.Identity
+@using Flight_Booking_System.Models.Identity
+@using Flight_Booking_System.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject ApplicationDbContext DbContext
+
+@{
+    ViewData["Title"] ??= "Customer Portal";
+
+    var currentCustomerId = UserManager.GetUserId(User);
+
+    var unreadNotificationsCount = string.IsNullOrEmpty(currentCustomerId)
+        ? 0
+        : DbContext.Notifications.Count(n =>
+            n.RecipientUserId == currentCustomerId &&
+            !n.Reads.Any(r => r.UserId == currentCustomerId));
+}
+
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -39,10 +57,7 @@
 
     <div class="customer-shell">
 
-        <!-- =========================
-             Sidebar
-        ========================== -->
-
+        <!-- Sidebar -->
         <aside class="customer-sidebar"
                data-customer-sidebar
                aria-label="Customer navigation">
@@ -171,10 +186,7 @@
              data-customer-sidebar-overlay>
         </div>
 
-        <!-- =========================
-             Main Content
-        ========================== -->
-
+        <!-- Main Content -->
         <main class="customer-main">
 
             <!-- Topbar -->
@@ -223,6 +235,29 @@
                        aria-label="Available Flights">
 
                         <i class="fas fa-plane"></i>
+
+                    </a>
+
+                    <!-- Notifications Bell -->
+                    <a class="customer-icon-button position-relative"
+                       asp-area="Customer"
+                       asp-controller="Notifications"
+                       asp-action="Index"
+                       title="Notifications"
+                       aria-label="Notifications"
+                       style="display:inline-flex; align-items:center; justify-content:center;">
+
+                        <span aria-hidden="true"
+                              style="font-family:Arial,sans-serif; font-size:23px; line-height:1;">
+                            &#128276;
+                        </span>
+
+                        @if (unreadNotificationsCount > 0)
+                        {
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                                @unreadNotificationsCount
+                            </span>
+                        }
 
                     </a>
 

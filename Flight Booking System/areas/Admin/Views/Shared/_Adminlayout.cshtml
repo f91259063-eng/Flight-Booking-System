@@ -1,4 +1,22 @@
-﻿
+﻿@using Microsoft.AspNetCore.Identity
+@using Flight_Booking_System.Models.Identity
+@using Flight_Booking_System.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject ApplicationDbContext DbContext
+
+@{
+    ViewData["Title"] ??= "Admin Dashboard";
+
+    var adminUserId = UserManager.GetUserId(User);
+
+    var unreadNotificationsCount = string.IsNullOrEmpty(adminUserId)
+        ? 0
+        : DbContext.Notifications.Count(n =>
+            n.TargetRole == "Admin" &&
+            !n.Reads.Any(r => r.UserId == adminUserId));
+}
+
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -165,6 +183,23 @@
                         <i class="fas fa-credit-card"></i>
                         <span>Payments</span>
                     </a>
+
+                    <!-- Notifications -->
+                    <a class="admin-nav-link"
+                       asp-area="Admin"
+                       asp-controller="Notifications"
+                       asp-action="Index">
+
+                        <i class="fas fa-bell"></i>
+                        <span>Notifications</span>
+
+                        @if (unreadNotificationsCount > 0)
+                        {
+                            <span class="badge bg-danger ms-auto">
+                                @unreadNotificationsCount
+                            </span>
+                        }
+                    </a>
                 </div>
 
                 <!-- Security & Access -->
@@ -250,6 +285,28 @@
                        title="Dashboard"
                        aria-label="Dashboard">
                         <i class="fas fa-home"></i>
+                    </a>
+
+                    <!-- Notifications Bell -->
+                    <a class="admin-icon-button position-relative"
+                       asp-area="Admin"
+                       asp-controller="Notifications"
+                       asp-action="Index"
+                       title="Notifications"
+                       aria-label="Notifications"
+                       style="display:inline-flex; align-items:center; justify-content:center;">
+
+                        <span aria-hidden="true"
+                              style="font-family:Arial,sans-serif; font-size:23px; line-height:1;">
+                            &#128276;
+                        </span>
+
+                        @if (unreadNotificationsCount > 0)
+                        {
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                                @unreadNotificationsCount
+                            </span>
+                        }
                     </a>
 
                     <!-- User Menu -->

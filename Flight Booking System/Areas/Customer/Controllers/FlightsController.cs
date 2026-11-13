@@ -37,6 +37,17 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
             _ticketRepository = ticketRepository;
         }
 
+        // Get booking cutoff from Admin Settings
+        private async Task<int> GetBookingCutoffHoursAsync()
+        {
+            var setting = await _settingRepository.GetOneAsync(
+                filter: s => true,
+                IsTracking: false
+            );
+
+            return setting?.BookingCutoffHours ?? 24;
+        }
+
         // GET: /Customer/Flights
         [HttpGet]
         public async Task<IActionResult> Index(
@@ -44,10 +55,15 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
             string? arrivalAirport,
             DateTime? departureDate)
         {
+            int cutoffHours = await GetBookingCutoffHoursAsync();
+
+            DateTime bookingStartTime =
+                DateTime.Now.AddHours(cutoffHours);
+
             var flights = await _flightRepository.GetAllAsync(
                 filter: f =>
                     f.FlightStatus == FlightStatus.Scheduled &&
-                    f.DepartureDateTime >= DateTime.Now,
+                    f.DepartureDateTime >= bookingStartTime,
                 includes: new Expression<Func<Flight, object>>[]
                 {
                     f => f.Airline,
@@ -150,11 +166,16 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {
+            int cutoffHours = await GetBookingCutoffHoursAsync();
+
+            DateTime bookingStartTime =
+                DateTime.Now.AddHours(cutoffHours);
+
             var flight = await _flightRepository.GetOneAsync(
                 filter: f =>
                     f.Id == id &&
                     f.FlightStatus == FlightStatus.Scheduled &&
-                    f.DepartureDateTime >= DateTime.Now,
+                    f.DepartureDateTime >= bookingStartTime,
                 includes: new Expression<Func<Flight, object>>[]
                 {
                     f => f.Airline,
@@ -273,11 +294,16 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
             int flightId,
             int classId)
         {
+            int cutoffHours = await GetBookingCutoffHoursAsync();
+
+            DateTime bookingStartTime =
+                DateTime.Now.AddHours(cutoffHours);
+
             var flight = await _flightRepository.GetOneAsync(
                 filter: f =>
                     f.Id == flightId &&
                     f.FlightStatus == FlightStatus.Scheduled &&
-                    f.DepartureDateTime >= DateTime.Now,
+                    f.DepartureDateTime >= bookingStartTime,
                 includes: new Expression<Func<Flight, object>>[]
                 {
                     f => f.Aircraft,

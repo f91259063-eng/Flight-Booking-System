@@ -1,0 +1,86 @@
+﻿@model IEnumerable<dynamic>
+
+@{
+    ViewData["Title"] = "Payment Notifications";
+    Layout = "~/Areas/Admin/Views/Shared/_AdminLayout.cshtml";
+}
+
+<div class="container-fluid py-4" dir="ltr">
+
+    <div class="mb-4">
+        <h2 class="fw-bold">Payment Notifications</h2>
+        <p class="text-muted">Payment updates for all customers</p>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">
+            No payment notifications available.
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+
+                    @foreach (var notification in Model)
+                    {
+                        <div class="list-group-item p-3">
+
+                            <div class="d-flex justify-content-between align-items-start">
+
+                                <div>
+                                    <h5 class="mb-1">
+                                        @notification.Title
+
+                                        @if (!notification.IsRead)
+                                        {
+                                            <span class="badge bg-primary ms-2">New</span>
+                                        }
+                                    </h5>
+
+                                    <p class="text-muted mb-2">
+                                        @notification.Message
+                                    </p>
+
+                                    <small class="text-secondary">
+                                        @notification.CreatedAt.ToString("dd MMM yyyy - hh:mm tt")
+                                    </small>
+                                </div>
+
+                                @if (!notification.IsRead)
+                                {
+                                    <form asp-area="Admin"
+                                          asp-controller="Notifications"
+                                          asp-action="MarkAsRead"
+                                          method="post">
+
+                                        @Html.AntiForgeryToken()
+
+                                        <input type="hidden"
+                                               name="id"
+                                               value="@notification.Id" />
+
+                                        <button type="submit"
+                                                class="btn btn-sm btn-outline-primary">
+                                            Mark as Read
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Read</span>
+                                }
+
+                            </div>
+
+                        </div>
+                    }
+
+                </div>
+            </div>
+        </div>
+    }
+
+</div>

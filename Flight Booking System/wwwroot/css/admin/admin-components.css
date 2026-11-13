@@ -178,3 +178,35 @@
         padding-right: 15px !important;
     }
 }
+
+/* Topbar Notifications Bell */
+.admin-topbar-end .admin-icon-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: inherit;
+    text-decoration: none;
+}
+
+    .admin-topbar-end .admin-icon-button:hover {
+        background: rgba(255, 255, 255, 0.08) !important;
+        color: inherit;
+    }
+
+    .admin-topbar-end .admin-icon-button .fa-bell {
+        font-size: 18px;
+    }
+
+    .admin-topbar-end .admin-icon-button .badge {
+        font-size: 10px;
+        min-width: 17px;
+        height: 17px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+

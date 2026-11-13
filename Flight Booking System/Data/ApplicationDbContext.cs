@@ -13,6 +13,8 @@ namespace Flight_Booking_System.Data
             : base(options)
         {
         }
+        public DbSet<Notification> Notifications { get; set; }
+        public DbSet<NotificationRead> NotificationReads { get; set; }
         public DbSet<ActivityLog> ActivityLogs { get; set; }
         public DbSet<Setting> settings { get; set; }
         public DbSet<city> Cities { get; set; }
@@ -164,6 +166,34 @@ namespace Flight_Booking_System.Data
                 .ToTable(t => t.HasCheckConstraint(
                     "CK_RewardTransaction_Points",
                     "[Points] > 0"));
+
+            // =========================
+            // Notification → Reads
+            // =========================
+
+            modelBuilder.Entity<Notification>()
+                .HasMany(n => n.Reads)
+                .WithOne(r => r.Notification)
+                .HasForeignKey(r => r.NotificationId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // =========================
+            // NotificationRead → User
+            // =========================
+
+            modelBuilder.Entity<NotificationRead>()
+                .HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(r => r.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // =========================
+            // Prevent duplicate reads
+            // =========================
+
+            modelBuilder.Entity<NotificationRead>()
+                .HasIndex(r => new { r.NotificationId, r.UserId })
+                .IsUnique();
 
         }
     }

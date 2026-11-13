@@ -6,6 +6,7 @@ using Flight_Booking_System.ModelsServices;
 using Flight_Booking_System.Repositories;
 using Flight_Booking_System.Services;
 using Flight_Booking_System.Services.Rewards;
+using Flight_Booking_System.Services.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,7 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
         private readonly StripeSettings _stripeSettings;
         private readonly IActivityLogService _activityLogService;
         private readonly IRewardService _rewardService;
+        private readonly INotificationService _notificationService;
         private readonly ApplicationDbContext _context;
 
         public PaymentController(
@@ -32,6 +34,7 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
             IOptions<StripeSettings> stripeOptions,
             IActivityLogService activityLogService,
             IRewardService rewardService,
+            INotificationService notificationService,
             ApplicationDbContext context)
         {
             _bookingRepository = bookingRepository;
@@ -39,6 +42,7 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
             _stripeSettings = stripeOptions.Value;
             _activityLogService = activityLogService;
             _rewardService = rewardService;
+            _notificationService = notificationService;
             _context = context;
         }
 
@@ -87,14 +91,10 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
                 return BadRequest("Invalid payment amount.");
 
             if (string.IsNullOrWhiteSpace(_stripeSettings.SecretKey))
-                return StatusCode(
-                    500,
-                    "Stripe SecretKey is missing.");
+                return StatusCode(500, "Stripe SecretKey is missing.");
 
             if (string.IsNullOrWhiteSpace(_stripeSettings.Currency))
-                return StatusCode(
-                    500,
-                    "Stripe Currency is missing.");
+                return StatusCode(500, "Stripe Currency is missing.");
 
             StripeConfiguration.ApiKey = _stripeSettings.SecretKey;
 
@@ -142,8 +142,7 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
                             new SessionLineItemPriceDataOptions
                             {
                                 Currency =
-                                    _stripeSettings.Currency
-                                        .ToLowerInvariant(),
+                                    _stripeSettings.Currency.ToLowerInvariant(),
 
                                 UnitAmount = amountInSmallestUnit,
 
@@ -162,11 +161,8 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
                                         Metadata =
                                             new Dictionary<string, string>
                                             {
-                                                ["BookingId"] =
-                                                    booking.Id.ToString(),
-
-                                                ["NumberOfTickets"] =
-                                                    ticketCount.ToString()
+                                                ["BookingId"] = booking.Id.ToString(),
+                                                ["NumberOfTickets"] = ticketCount.ToString()
                                             }
                                     }
                             }
@@ -178,11 +174,7 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
             var session = await service.CreateAsync(options);
 
             if (string.IsNullOrWhiteSpace(session.Url))
-            {
-                return StatusCode(
-                    500,
-                    "Stripe Checkout URL was not returned.");
-            }
+                return StatusCode(500, "Stripe Checkout URL was not returned.");
 
             await _activityLogService.LogAsync(
                 nameof(PaymentController),
@@ -203,24 +195,16 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
                 return BadRequest("Missing Stripe session ID.");
 
             if (string.IsNullOrWhiteSpace(_stripeSettings.SecretKey))
-            {
-                return StatusCode(
-                    500,
-                    "Stripe SecretKey is missing.");
-            }
+                return StatusCode(500, "Stripe SecretKey is missing.");
 
             StripeConfiguration.ApiKey = _stripeSettings.SecretKey;
 
             var stripeService = new SessionService();
-
             var session = await stripeService.GetAsync(session_id);
 
-            // Verify Stripe payment.
             if (session.PaymentStatus != "paid" ||
                 session.Status != "complete" ||
-                !int.TryParse(
-                    session.ClientReferenceId,
-                    out int bookingId))
+                !int.TryParse(session.ClientReferenceId, out int bookingId))
             {
                 return View("PaymentFailed");
             }
@@ -231,7 +215,6 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
             if (string.IsNullOrEmpty(userId))
                 return Challenge();
 
-            // Load booking belonging to current user.
             var booking = await _bookingRepository.GetOneAsync(
                 filter: b => b.Id == bookingId &&
                              b.UserId == userId,
@@ -247,7 +230,6 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
             if (payment == null)
                 return NotFound("Payment record not found.");
 
-            // Verify Stripe session details.
             var expectedAmount = Convert.ToInt64(
                 Math.Round(
                     payment.Amount * 100m,
@@ -265,18 +247,14 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
                     _stripeSettings.Currency,
                     StringComparison.OrdinalIgnoreCase))
             {
-                return BadRequest(
-                    "Payment details do not match the booking.");
+                return BadRequest("Payment details do not match the booking.");
             }
 
-            // Update payment and booking in one transaction.
+            // Notify only when payment changes from unpaid to paid.
             if (!payment.PaymentStatus)
             {
                 if (booking.Status != "Pending")
-                {
-                    return BadRequest(
-                        "Booking is not in a pending state.");
-                }
+                    return BadRequest("Booking is not in a pending state.");
 
                 await using var transaction =
                     await _context.Database.BeginTransactionAsync();
@@ -305,11 +283,15 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
                     payment.Id.ToString(),
                     $"Payment completed successfully for booking {booking.BookingReference}. Amount: {payment.Amount:N2}."
                 );
+
+                // Customer + Admin notifications
+                await _notificationService.NotifyPaymentResultAsync(
+                    payment,
+                    booking,
+                    succeeded: true);
             }
 
             // Confirm redeemed reward points after successful payment.
-            // This remains outside the payment-status condition
-            // so a failed confirmation can be retried.
             if (booking.PointsRedeemed > 0)
             {
                 var redemptionConfirmed =
@@ -359,8 +341,6 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
 
             ViewBag.BookingReference = booking.BookingReference;
 
-            // Keep reserved points while booking remains Pending.
-            // Customer can retry Stripe Checkout.
             if (payment != null && !payment.PaymentStatus)
             {
                 await _activityLogService.LogAsync(

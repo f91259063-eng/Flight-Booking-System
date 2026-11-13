@@ -99,13 +99,26 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
             int availablePoints =
                 await _rewardService.GetAvailablePointsAsync(userId);
 
+            // Get Latest Setting and Booking Cutoff
+
+            var setting = await GetLatestSetting();
+
+            if (setting == null)
+                return BadRequest("Ticket price setting was not found.");
+
+            int cutoffHours = setting.BookingCutoffHours > 0
+                ? setting.BookingCutoffHours
+                : 24;
+
+            DateTime bookingStartTime = DateTime.Now.AddHours(cutoffHours);
+
             // Get Flight
 
             var flight = await _flightRepository.GetOneAsync(
                 filter: f =>
                     f.Id == flightId &&
                     f.FlightStatus == FlightStatus.Scheduled &&
-                    f.DepartureDateTime >= DateTime.Now,
+                    f.DepartureDateTime >= bookingStartTime,
 
                 includes:
                     new Expression<Func<Flight, object>>[]
@@ -146,13 +159,6 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
                     "The selected class is not available on this aircraft."
                 );
             }
-
-            // Get Latest Setting
-
-            var setting = await GetLatestSetting();
-
-            if (setting == null)
-                return BadRequest("Ticket price setting was not found.");
 
             // Calculate Ticket Price
 
@@ -376,13 +382,26 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
                 return View(model);
             }
 
+            // Get Latest Setting and Booking Cutoff
+
+            var setting = await GetLatestSetting();
+
+            if (setting == null)
+                return BadRequest("Ticket price setting was not found.");
+
+            int cutoffHours = setting.BookingCutoffHours > 0
+                ? setting.BookingCutoffHours
+                : 24;
+
+            DateTime bookingStartTime = DateTime.Now.AddHours(cutoffHours);
+
             // Get Flight
 
             var flight = await _flightRepository.GetOneAsync(
                 filter: f =>
                     f.Id == model.FlightId &&
                     f.FlightStatus == FlightStatus.Scheduled &&
-                    f.DepartureDateTime >= DateTime.Now,
+                    f.DepartureDateTime >= bookingStartTime,
 
                 includes:
                     new Expression<Func<Flight, object>>[]
@@ -423,13 +442,6 @@ namespace Flight_Booking_System.Areas.Customer.Controllers
                     "The selected class is not available on this aircraft."
                 );
             }
-
-            // Get Latest Setting
-
-            var setting = await GetLatestSetting();
-
-            if (setting == null)
-                return BadRequest("Ticket price setting was not found.");
 
             // Calculate Ticket Price on Server
 
