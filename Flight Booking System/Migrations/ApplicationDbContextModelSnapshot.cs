@@ -57,10 +57,15 @@ namespace Flight_Booking_System.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<int?>("SessionId")
+                        .HasColumnType("int");
+
                     b.Property<string>("UserId")
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SessionId");
 
                     b.HasIndex("UserId");
 
@@ -366,6 +371,43 @@ namespace Flight_Booking_System.Migrations
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("Flight_Booking_System.Models.Identity.UserSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DeviceName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("IpAddress")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("LoginAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LogoutAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserAgent")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserSessions");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Notification", b =>
@@ -856,9 +898,16 @@ namespace Flight_Booking_System.Migrations
 
             modelBuilder.Entity("Flight_Booking_System.Models.ActivityLog", b =>
                 {
+                    b.HasOne("Flight_Booking_System.Models.Identity.UserSession", "Session")
+                        .WithMany("ActivityLogs")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Flight_Booking_System.Models.Identity.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId");
+
+                    b.Navigation("Session");
 
                     b.Navigation("User");
                 });
@@ -942,6 +991,17 @@ namespace Flight_Booking_System.Migrations
                     b.Navigation("Airline");
 
                     b.Navigation("Route");
+                });
+
+            modelBuilder.Entity("Flight_Booking_System.Models.Identity.UserSession", b =>
+                {
+                    b.HasOne("Flight_Booking_System.Models.Identity.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.NotificationRead", b =>
@@ -1137,6 +1197,11 @@ namespace Flight_Booking_System.Migrations
             modelBuilder.Entity("Flight_Booking_System.Models.Class", b =>
                 {
                     b.Navigation("AircraftClasses");
+                });
+
+            modelBuilder.Entity("Flight_Booking_System.Models.Identity.UserSession", b =>
+                {
+                    b.Navigation("ActivityLogs");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.Notification", b =>

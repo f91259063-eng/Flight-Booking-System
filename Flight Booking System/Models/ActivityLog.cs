@@ -1,5 +1,7 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Flight_Booking_System.Models.Identity;
 
 namespace Flight_Booking_System.Models
 {
@@ -10,7 +12,13 @@ namespace Flight_Booking_System.Models
         public string? UserId { get; set; }
 
         [ForeignKey(nameof(UserId))]
-        public  Models.Identity.ApplicationUser? User { get; set; }
+        public ApplicationUser? User { get; set; }
+
+        // User Session
+        public int? SessionId { get; set; }
+
+        [ForeignKey(nameof(SessionId))]
+        public UserSession? Session { get; set; }
 
         [Required]
         [MaxLength(100)]

@@ -28,11 +28,13 @@ namespace Flight_Booking_System.Data
 
         public DbSet<RewardTransaction> RewardTransactions { get; set; }
         public DbSet<Flight_Booking_System.Models.Route> Routes { get; set; }
+
         public DbSet<Flight> Flights { get; set; }
         public DbSet<Passenger> Passengers { get; set; }
         public DbSet<Booking> Bookings { get; set; }
         public DbSet<Ticket> Tickets { get; set; }
         public DbSet<Payment> Payments { get; set; }
+        public DbSet<UserSession> UserSessions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -195,6 +197,36 @@ namespace Flight_Booking_System.Data
                 .HasIndex(r => new { r.NotificationId, r.UserId })
                 .IsUnique();
 
+            // =========================
+            // UserSession → User
+            // =========================
+
+            modelBuilder.Entity<UserSession>()
+                .HasOne(s => s.User)
+                .WithMany()
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // =========================
+            // UserSession → ActivityLogs
+            // =========================
+
+            modelBuilder.Entity<ActivityLog>()
+                .HasOne(a => a.Session)
+                .WithMany(s => s.ActivityLogs)
+                .HasForeignKey(a => a.SessionId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // =========================
+            // UserSession → User Index
+            // =========================
+
+            modelBuilder.Entity<UserSession>()
+                .HasIndex(s => s.UserId);
+
         }
+   
+    
+    
     }
 }

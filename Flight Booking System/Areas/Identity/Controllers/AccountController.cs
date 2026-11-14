@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using Flight_Booking_System.Areas.Identity.ViewModels;
 using Flight_Booking_System.Models.Identity;
+using Flight_Booking_System.ModelsServices;
 using Flight_Booking_System.Services;
 using Flight_Booking_System.Services.Rewards;
 using Microsoft.AspNetCore.Identity;
@@ -19,19 +20,22 @@ namespace Flight_Booking_System.Areas.Identity.Controllers
         private readonly IAppEmailSender _emailSender;
         private readonly IWebHostEnvironment _env;
         private readonly IRewardService _rewardService;
+        private readonly ISessionService _sessionService;
 
         public AccountController(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
             IAppEmailSender emailSender,
             IWebHostEnvironment env,
-            IRewardService rewardService)
+            IRewardService rewardService,
+            ISessionService sessionService)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _emailSender = emailSender;
             _env = env;
             _rewardService = rewardService;
+            _sessionService = sessionService;
         }
 
         // =====================================================
@@ -185,13 +189,14 @@ namespace Flight_Booking_System.Areas.Identity.Controllers
 
             if (result.Succeeded)
             {
+                // Start User Session after successful login
+                await _sessionService.StartSessionAsync(user.Id);
+
                 if (await _userManager.IsInRoleAsync(user, "Admin"))
                 {
                     return Redirect("/Admin/Home/Index");
                 }
-
-
-               else if (await _userManager.IsInRoleAsync(user, "BookingAgent"))
+                else if (await _userManager.IsInRoleAsync(user, "BookingAgent"))
                 {
                     return Redirect("/Staff/Flights/Index");
                 }
@@ -258,7 +263,10 @@ namespace Flight_Booking_System.Areas.Identity.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
-            if (await _signInManager.GetTwoFactorAuthenticationUserAsync() is null)
+            var twoFactorUser =
+                await _signInManager.GetTwoFactorAuthenticationUserAsync();
+
+            if (twoFactorUser is null)
                 return RedirectToAction(nameof(Login));
 
             var code = model.TwoFactorCode
@@ -271,7 +279,12 @@ namespace Flight_Booking_System.Areas.Identity.Controllers
                 model.RememberMachine);
 
             if (result.Succeeded)
+            {
+                // Start User Session after successful 2FA login
+                await _sessionService.StartSessionAsync(twoFactorUser.Id);
+
                 return RedirectToLocal(model.ReturnUrl);
+            }
 
             ModelState.AddModelError(
                 string.Empty,
@@ -298,12 +311,23 @@ namespace Flight_Booking_System.Areas.Identity.Controllers
         public async Task<IActionResult> LoginWithRecoveryCode(
             RecoveryCodeLoginViewModel model)
         {
+            var twoFactorUser =
+                await _signInManager.GetTwoFactorAuthenticationUserAsync();
+
+            if (twoFactorUser is null)
+                return RedirectToAction(nameof(Login));
+
             var code = model.RecoveryCode.Replace(" ", string.Empty);
 
             var result = await _signInManager.TwoFactorRecoveryCodeSignInAsync(code);
 
             if (result.Succeeded)
+            {
+                // Start User Session after successful recovery code login
+                await _sessionService.StartSessionAsync(twoFactorUser.Id);
+
                 return RedirectToLocal(model.ReturnUrl);
+            }
 
             ModelState.AddModelError(
                 string.Empty,
@@ -317,9 +341,12 @@ namespace Flight_Booking_System.Areas.Identity.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
+            // Close current User Session before signing out
+            await _sessionService.EndSessionAsync();
+
             await _signInManager.SignOutAsync();
 
-            return RedirectToAction("Index", "Home", new { area = "" });
+             return Redirect("/Identity/Account/Login");
         }
 
         [HttpGet]
@@ -440,7 +467,6 @@ namespace Flight_Booking_System.Areas.Identity.Controllers
         // My Account
         // =====================================================
 
-        
         [HttpGet]
         public async Task<IActionResult> MyAccount()
         {

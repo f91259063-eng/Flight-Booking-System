@@ -1,4 +1,6 @@
 ﻿@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using Flight_Booking_System.Models
 @using Flight_Booking_System.Models.Identity
 @using Flight_Booking_System.Data
 
@@ -15,6 +17,26 @@
         : DbContext.Notifications.Count(n =>
             n.RecipientUserId == currentCustomerId &&
             !n.Reads.Any(r => r.UserId == currentCustomerId));
+
+    // Get current active session
+    var currentSessionId = string.IsNullOrEmpty(currentCustomerId)
+        ? (int?)null
+        : DbContext.UserSessions
+            .Where(s => s.UserId == currentCustomerId && s.IsActive)
+            .OrderByDescending(s => s.LoginAt)
+            .Select(s => (int?)s.Id)
+            .FirstOrDefault();
+
+    // Get activities from current session only
+    var currentSessionActivities = currentSessionId.HasValue
+        ? DbContext.ActivityLogs
+            .Where(a =>
+                a.SessionId == currentSessionId.Value &&
+                a.UserId == currentCustomerId)
+            .OrderByDescending(a => a.CreatedAt)
+            .Take(30)
+            .ToList()
+        : new List<ActivityLog>();
 }
 
 <!DOCTYPE html>
@@ -49,6 +71,81 @@
 
     <!-- Customer Responsive -->
     <link rel="stylesheet" href="~/css/customer/customer-responsive.css" asp-append-version="true" />
+
+    <style>
+        .logout-summary-modal .modal-content {
+            border: none;
+            border-radius: 18px;
+            overflow: hidden;
+        }
+
+        .logout-summary-header {
+            background: linear-gradient(135deg, #172554, #2563eb);
+            color: white;
+            padding: 24px;
+        }
+
+        .logout-summary-icon {
+            width: 52px;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 14px;
+            background: rgba(255,255,255,.15);
+            font-size: 23px;
+            margin-bottom: 14px;
+        }
+
+        .logout-summary-count {
+            font-size: 30px;
+            font-weight: 700;
+        }
+
+        .logout-activity-list {
+            max-height: 350px;
+            overflow-y: auto;
+        }
+
+        .logout-activity-item {
+            display: flex;
+            gap: 14px;
+            padding: 15px 0;
+            border-bottom: 1px solid #edf0f4;
+        }
+
+            .logout-activity-item:last-child {
+                border-bottom: none;
+            }
+
+        .logout-activity-icon {
+            width: 38px;
+            height: 38px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 11px;
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .logout-activity-title {
+            font-weight: 600;
+            color: #172554;
+        }
+
+        .logout-activity-time {
+            font-size: 12px;
+            color: #8492a6;
+        }
+
+        .logout-empty {
+            padding: 35px 15px;
+            text-align: center;
+            color: #8492a6;
+        }
+    </style>
 
     @await RenderSectionAsync("Styles", required: false)
 </head>
@@ -194,7 +291,6 @@
 
                 <div class="customer-topbar-start">
 
-                    <!-- Sidebar Toggle -->
                     <button class="customer-menu-toggle"
                             type="button"
                             data-customer-sidebar-toggle
@@ -205,7 +301,6 @@
 
                     </button>
 
-                    <!-- Page Title -->
                     <h1 class="customer-topbar-title">
                         @((ViewData["Title"] ?? "Customer Dashboard").ToString())
                     </h1>
@@ -238,7 +333,7 @@
 
                     </a>
 
-                    <!-- Notifications Bell -->
+                    <!-- Notifications -->
                     <a class="customer-icon-button position-relative"
                        asp-area="Customer"
                        asp-controller="Notifications"
@@ -289,7 +384,6 @@
 
                         <div class="dropdown-menu dropdown-menu-end">
 
-                            <!-- My Account -->
                             <a class="dropdown-item"
                                asp-area="Identity"
                                asp-controller="Account"
@@ -300,7 +394,6 @@
 
                             </a>
 
-                            <!-- My Bookings -->
                             <a class="dropdown-item"
                                asp-area="Customer"
                                asp-controller="Booking"
@@ -313,23 +406,16 @@
 
                             <div class="dropdown-divider"></div>
 
-                            <!-- Logout -->
-                            <form asp-area="Identity"
-                                  asp-controller="Account"
-                                  asp-action="Logout"
-                                  method="post">
+                            <!-- Open Logout Summary -->
+                            <button type="button"
+                                    class="dropdown-item text-danger"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#logoutSummaryModal">
 
-                                @Html.AntiForgeryToken()
+                                <i class="fas fa-sign-out-alt me-2"></i>
+                                Logout
 
-                                <button type="submit"
-                                        class="dropdown-item text-danger">
-
-                                    <i class="fas fa-sign-out-alt me-2"></i>
-                                    Logout
-
-                                </button>
-
-                            </form>
+                            </button>
 
                         </div>
 
@@ -360,6 +446,147 @@
             </footer>
 
         </main>
+
+    </div>
+
+    <!-- Logout Summary Modal -->
+    <div class="modal fade logout-summary-modal"
+         id="logoutSummaryModal"
+         tabindex="-1"
+         aria-labelledby="logoutSummaryModalLabel"
+         aria-hidden="true">
+
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+
+            <div class="modal-content">
+
+                <!-- Modal Header -->
+                <div class="logout-summary-header">
+
+                    <div class="logout-summary-icon">
+                        <i class="fas fa-history"></i>
+                    </div>
+
+                    <h4 class="mb-1" id="logoutSummaryModalLabel">
+                        Your Session Summary
+                    </h4>
+
+                    <p class="mb-3 opacity-75">
+                        Here's what you did during this session.
+                    </p>
+
+                    <div class="logout-summary-count">
+                        @currentSessionActivities.Count
+                    </div>
+
+                    <small class="opacity-75">
+                        Activities in this session
+                    </small>
+
+                </div>
+
+                <!-- Modal Body -->
+                <div class="modal-body p-4">
+
+                    <h6 class="fw-bold mb-3">
+                        Recent Activities
+                    </h6>
+
+                    @if (currentSessionActivities.Any())
+                    {
+                        <div class="logout-activity-list">
+
+                            @foreach (var activity in currentSessionActivities)
+                            {
+                                <div class="logout-activity-item">
+
+                                    <div class="logout-activity-icon">
+                                        <i class="fas fa-check"></i>
+                                    </div>
+
+                                    <div class="flex-grow-1">
+
+                                        <div class="logout-activity-title">
+                                            @activity.Action
+                                            @if (!string.IsNullOrWhiteSpace(activity.EntityName))
+                                            {
+                                                <span>@activity.EntityName</span>
+                                            }
+                                        </div>
+
+                                        @if (!string.IsNullOrWhiteSpace(activity.Description))
+                                        {
+                                            <div class="small text-secondary mt-1">
+                                                @activity.Description
+                                            </div>
+                                        }
+
+                                        <div class="logout-activity-time mt-1">
+                                            <i class="far fa-clock me-1"></i>
+                                            @activity.CreatedAt.ToString("dd MMM yyyy - hh:mm tt")
+                                        </div>
+
+                                    </div>
+
+                                </div>
+                            }
+
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="logout-empty">
+
+                            <i class="fas fa-clipboard-list fa-2x mb-3"></i>
+
+                            <p class="mb-1 fw-semibold">
+                                No activities recorded yet.
+                            </p>
+
+                            <small>
+                                Your activities will appear here.
+                            </small>
+
+                        </div>
+                    }
+
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="modal-footer p-3">
+
+                    <button type="button"
+                            class="btn btn-light"
+                            data-bs-dismiss="modal">
+
+                        <i class="fas fa-arrow-left me-1"></i>
+                        Stay Logged In
+
+                    </button>
+
+                    <!-- Confirm Logout -->
+                    <form asp-area="Identity"
+                          asp-controller="Account"
+                          asp-action="Logout"
+                          method="post">
+
+                        @Html.AntiForgeryToken()
+
+                        <button type="submit"
+                                class="btn btn-danger">
+
+                            <i class="fas fa-sign-out-alt me-1"></i>
+                            Confirm Logout
+
+                        </button>
+
+                    </form>
+
+                </div>
+
+            </div>
+
+        </div>
 
     </div>
 
