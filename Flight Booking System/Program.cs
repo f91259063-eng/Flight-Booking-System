@@ -5,6 +5,7 @@ using Flight_Booking_System.Models.Identity;
 using Flight_Booking_System.ModelsServices;
 using Flight_Booking_System.Repositories;
 using Flight_Booking_System.Services;
+using Flight_Booking_System.Services.AircraftScheduling;
 using Flight_Booking_System.Services.Notifications;
 using Flight_Booking_System.Services.Rewards;
 using Flight_Booking_System.Services.Session;
@@ -95,6 +96,7 @@ namespace Flight_Booking_System
             // =====================================================
 
             builder.Services.AddHttpClient<AirportCoordinateService>();
+            builder.Services.AddScoped<IAircraftSchedulingService, AircraftSchedulingService>();
 
             builder.Services.AddScoped<DistanceCalculatorService>();
 

@@ -19,15 +19,16 @@
             !n.Reads.Any(r => r.UserId == currentCustomerId));
 
     // Get current active session
-    var currentSessionId = string.IsNullOrEmpty(currentCustomerId)
-        ? (int?)null
+    var currentSession = string.IsNullOrEmpty(currentCustomerId)
+        ? null
         : DbContext.UserSessions
             .Where(s => s.UserId == currentCustomerId && s.IsActive)
             .OrderByDescending(s => s.LoginAt)
-            .Select(s => (int?)s.Id)
             .FirstOrDefault();
 
-    // Get activities from current session only
+    var currentSessionId = currentSession?.Id;
+
+    // Get latest 30 activities from current session
     var currentSessionActivities = currentSessionId.HasValue
         ? DbContext.ActivityLogs
             .Where(a =>
@@ -37,6 +38,9 @@
             .Take(30)
             .ToList()
         : new List<ActivityLog>();
+
+    // Display activities chronologically (oldest first)
+    currentSessionActivities.Reverse();
 }
 
 <!DOCTYPE html>
@@ -105,6 +109,7 @@
         .logout-activity-list {
             max-height: 350px;
             overflow-y: auto;
+            position: relative;
         }
 
         .logout-activity-item {
@@ -129,6 +134,11 @@
             background: #eff6ff;
             color: #2563eb;
         }
+
+            .logout-activity-icon.login {
+                background: #dcfce7;
+                color: #15803d;
+            }
 
         .logout-activity-title {
             font-weight: 600;
@@ -489,13 +499,43 @@
                 <div class="modal-body p-4">
 
                     <h6 class="fw-bold mb-3">
-                        Recent Activities
+                        Activity Timeline
                     </h6>
 
-                    @if (currentSessionActivities.Any())
+                    @if (currentSession != null || currentSessionActivities.Any())
                     {
                         <div class="logout-activity-list">
 
+                            <!-- Login Event -->
+                            @if (currentSession != null)
+                            {
+                                <div class="logout-activity-item">
+
+                                    <div class="logout-activity-icon login">
+                                        <i class="fas fa-sign-in-alt"></i>
+                                    </div>
+
+                                    <div class="flex-grow-1">
+
+                                        <div class="logout-activity-title">
+                                            Login
+                                        </div>
+
+                                        <div class="small text-secondary mt-1">
+                                            Session started successfully.
+                                        </div>
+
+                                        <div class="logout-activity-time mt-1">
+                                            <i class="far fa-clock me-1"></i>
+                                            @currentSession.LoginAt.ToString("dd MMM yyyy - hh:mm tt")
+                                        </div>
+
+                                    </div>
+
+                                </div>
+                            }
+
+                            <!-- Session Activities -->
                             @foreach (var activity in currentSessionActivities)
                             {
                                 <div class="logout-activity-item">
@@ -508,6 +548,7 @@
 
                                         <div class="logout-activity-title">
                                             @activity.Action
+
                                             @if (!string.IsNullOrWhiteSpace(activity.EntityName))
                                             {
                                                 <span>@activity.EntityName</span>

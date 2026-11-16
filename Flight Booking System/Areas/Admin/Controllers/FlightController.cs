@@ -1,10 +1,10 @@
 ﻿
-
 using Flight_Booking_System.Data;
 using Flight_Booking_System.Models;
 using Flight_Booking_System.Models.ENUM;
 using Flight_Booking_System.ModelsServices;
 using Flight_Booking_System.Repositories;
+using Flight_Booking_System.Services.AircraftScheduling;
 using Flight_Booking_System.Services.Rewards;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -19,17 +19,20 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
         private readonly ApplicationDbContext _context;
         private readonly IActivityLogService _activityLogService;
         private readonly IRewardService _rewardService;
+        private readonly IAircraftSchedulingService _aircraftSchedulingService;
 
         public FlightController(
             IRepository<Flight> repository,
             ApplicationDbContext context,
             IActivityLogService activityLogService,
-            IRewardService rewardService)
+            IRewardService rewardService,
+            IAircraftSchedulingService aircraftSchedulingService)
         {
             _repository = repository;
             _context = context;
             _activityLogService = activityLogService;
             _rewardService = rewardService;
+            _aircraftSchedulingService = aircraftSchedulingService;
         }
 
         // =====================================
@@ -137,6 +140,36 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                 return View(flight);
             }
 
+            // Validate aircraft schedule
+            // Cancelled flights do not occupy the aircraft.
+            if (flight.FlightStatus != FlightStatus.Cancelled)
+            {
+                var schedulingError =
+                    await _aircraftSchedulingService.ValidateFlightAsync(
+                        flight.AircraftId,
+                        flight.AirlineId,
+                        flight.RouteId,
+                        flight.DepartureDateTime,
+                        flight.ArrivalDateTime
+                    );
+
+                if (!string.IsNullOrEmpty(schedulingError))
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        schedulingError
+                    );
+
+                    await LoadDropdowns(
+                        flight.AircraftId,
+                        flight.AirlineId,
+                        flight.RouteId
+                    );
+
+                    return View(flight);
+                }
+            }
+
             await _repository.InsertAsync(flight);
 
             var result = await _repository.CommitAsync();
@@ -214,6 +247,38 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
 
             if (existingFlight == null)
                 return NotFound();
+
+            // Validate aircraft schedule
+            // Exclude the current flight from schedule validation.
+            // Cancelled flights do not occupy the aircraft.
+            if (flight.FlightStatus != FlightStatus.Cancelled)
+            {
+                var schedulingError =
+                    await _aircraftSchedulingService.ValidateFlightAsync(
+                        flight.AircraftId,
+                        flight.AirlineId,
+                        flight.RouteId,
+                        flight.DepartureDateTime,
+                        flight.ArrivalDateTime,
+                        id
+                    );
+
+                if (!string.IsNullOrEmpty(schedulingError))
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        schedulingError
+                    );
+
+                    await LoadDropdowns(
+                        flight.AircraftId,
+                        flight.AirlineId,
+                        flight.RouteId
+                    );
+
+                    return View(flight);
+                }
+            }
 
             // Save old values
             var oldStatus = existingFlight.FlightStatus;
@@ -362,7 +427,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
 
             // Save information before deleting
             var flightNumber = flight.FlightNumber;
-            var flightStatus = flight.FlightStatus;
+            var flightStatus = flight.FlightStatus; 
 
             _repository.Delete(flight);
 
