@@ -6,6 +6,7 @@ using Flight_Booking_System.ModelsServices;
 using Flight_Booking_System.Repositories;
 using Flight_Booking_System.Services.AircraftScheduling;
 using Flight_Booking_System.Services.Rewards;
+using Flight_Booking_System.ViewModels.Admin;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -114,6 +115,148 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
         }
 
         // =====================================
+        // Aircraft Schedule
+        // =====================================
+
+        // GET: Admin/Flight/Schedule
+        [HttpGet]
+        public async Task<IActionResult> Schedule(
+            int? aircraftId,
+            DateTime? startDate,
+            DateTime? endDate)
+        {
+            var aircrafts = await _context.Aircrafts
+                .AsNoTracking()
+                .OrderBy(a => a.RegistrationNumber)
+                .ToListAsync();
+
+            ViewBag.Aircrafts = new SelectList(
+                aircrafts.Select(a => new
+                {
+                    a.Id,
+                    DisplayName = $"{a.RegistrationNumber} - {a.Model}"
+                }),
+                "Id",
+                "DisplayName",
+                aircraftId
+            );
+
+            var model = new AircraftScheduleViewModel
+            {
+                StartDate = startDate?.Date ?? DateTime.Today,
+                EndDate = endDate?.Date ?? DateTime.Today.AddDays(6)
+            };
+
+            if (model.EndDate < model.StartDate)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "End date must be greater than or equal to start date."
+                );
+
+                return View(model);
+            }
+
+            // Maximum period: 90 days
+            if ((model.EndDate - model.StartDate).TotalDays > 89)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Please select a period of 90 days or less."
+                );
+
+                return View(model);
+            }
+
+            if (!aircraftId.HasValue)
+                return View(model);
+
+            var aircraft = aircrafts.FirstOrDefault(
+                a => a.Id == aircraftId.Value
+            );
+
+            if (aircraft == null)
+                return NotFound();
+
+            model.AircraftId = aircraft.Id;
+            model.AircraftRegistrationNumber =
+                aircraft.RegistrationNumber;
+
+            model.AircraftModel = aircraft.Model;
+
+            var flights = await _aircraftSchedulingService
+                .GetAircraftScheduleAsync(
+                    aircraftId.Value,
+                    model.StartDate,
+                    model.EndDate
+                );
+
+            for (
+                var date = model.StartDate.Date;
+                date <= model.EndDate.Date;
+                date = date.AddDays(1))
+            {
+                var day = new AircraftScheduleDayViewModel
+                {
+                    Date = date
+                };
+
+                var dayStart = date;
+                var dayEnd = date.AddDays(1);
+
+                foreach (var flight in flights.Where(f =>
+                    f.DepartureDateTime < dayEnd &&
+                    f.ArrivalDateTime > dayStart))
+                {
+                    var visibleStart =
+                        flight.DepartureDateTime < dayStart
+                            ? dayStart
+                            : flight.DepartureDateTime;
+
+                    var visibleEnd =
+                        flight.ArrivalDateTime > dayEnd
+                            ? dayEnd
+                            : flight.ArrivalDateTime;
+
+                    day.Flights.Add(
+                        new AircraftScheduleFlightViewModel
+                        {
+                            FlightId = flight.Id,
+
+                            FlightNumber = flight.FlightNumber,
+
+                            DepartureAirport =
+                                flight.Route?.FromAirport?.Name
+                                ?? "Unknown",
+
+                            ArrivalAirport =
+                                flight.Route?.ToAirport?.Name
+                                ?? "Unknown",
+
+                            DepartureDateTime =
+                                flight.DepartureDateTime,
+
+                            ArrivalDateTime =
+                                flight.ArrivalDateTime,
+
+                            FlightStatus = flight.FlightStatus,
+
+                            StartMinuteOfDay =
+                                (int)(visibleStart - dayStart).TotalMinutes,
+
+                            DurationMinutes =
+                                (int)(visibleEnd - visibleStart).TotalMinutes
+                        }
+                    );
+                }
+
+                model.Days.Add(day);
+            }
+
+            return View(model);
+        }
+
+        // =====================================
         // Create
         // =====================================
 
@@ -122,6 +265,58 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
         {
             await LoadDropdowns();
             return View();
+        }
+
+        // =====================================
+        // Get Aircraft Schedule - AJAX
+        // =====================================
+
+        // GET: Admin/Flight/GetAircraftSchedule
+        [HttpGet]
+        public async Task<IActionResult> GetAircraftSchedule(
+            int aircraftId)
+        {
+            if (aircraftId <= 0)
+                return BadRequest("Invalid aircraft.");
+
+            var aircraftExists = await _context.Aircrafts
+                .AnyAsync(a => a.Id == aircraftId);
+
+            if (!aircraftExists)
+                return NotFound("Aircraft not found.");
+
+            var startDate = DateTime.Today;
+            var endDate = startDate.AddDays(6);
+
+            var flights = await _aircraftSchedulingService
+                .GetAircraftScheduleAsync(
+                    aircraftId,
+                    startDate,
+                    endDate
+                );
+
+            var result = flights.Select(f => new
+            {
+                flightId = f.Id,
+
+                flightNumber = f.FlightNumber,
+
+                departureDateTime =
+                    f.DepartureDateTime.ToString("yyyy-MM-ddTHH:mm"),
+
+                arrivalDateTime =
+                    f.ArrivalDateTime.ToString("yyyy-MM-ddTHH:mm"),
+
+                departureAirport =
+                    f.Route?.FromAirport?.Name ?? "Unknown",
+
+                arrivalAirport =
+                    f.Route?.ToAirport?.Name ?? "Unknown",
+
+                status = f.FlightStatus.ToString()
+            });
+
+            return Json(result);
         }
 
         // POST: Admin/Flight/Create
@@ -220,6 +415,48 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             return View(flight);
         }
 
+
+        [HttpGet]
+        public async Task<IActionResult> CheckAvailability(
+    int aircraftId,
+    int airlineId,
+    int routeId,
+    DateTime departureDateTime,
+    DateTime arrivalDateTime)
+        {
+            if (aircraftId <= 0 || airlineId <= 0 || routeId <= 0)
+            {
+                return Json(new
+                {
+                    available = false,
+                    message = "Please select the aircraft, airline, and route."
+                });
+            }
+
+            var error = await _aircraftSchedulingService.ValidateFlightAsync(
+                aircraftId,
+                airlineId,
+                routeId,
+                departureDateTime,
+                arrivalDateTime
+            );
+
+            if (error != null)
+            {
+                return Json(new
+                {
+                    available = false,
+                    message = error
+                });
+            }
+
+            return Json(new
+            {
+                available = true,
+                message = "Aircraft is available for the selected schedule."
+            });
+        }
+
         // POST: Admin/Flight/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -290,10 +527,13 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             existingFlight.RouteId = flight.RouteId;
             existingFlight.FlightNumber = flight.FlightNumber;
             existingFlight.FlightStatus = flight.FlightStatus;
+
             existingFlight.DepartureDateTime =
                 flight.DepartureDateTime;
+
             existingFlight.ArrivalDateTime =
                 flight.ArrivalDateTime;
+
             existingFlight.DayOfWeek = flight.DayOfWeek;
 
             _repository.Update(existingFlight);
@@ -375,7 +615,6 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                     }
                 }
 
-                // Update result message
                 TempData["Success"] =
                     $"Flight completed successfully. " +
                     $"Reward points awarded to {earnedCount} booking(s).";
@@ -427,7 +666,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
 
             // Save information before deleting
             var flightNumber = flight.FlightNumber;
-            var flightStatus = flight.FlightStatus; 
+            var flightStatus = flight.FlightStatus;
 
             _repository.Delete(flight);
 

@@ -1,0 +1,266 @@
+﻿@model Flight_Booking_System.ViewModels.Admin.AircraftScheduleViewModel
+
+@{
+    ViewData["Title"] = "Aircraft Schedule";
+}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Aircraft Schedule</h2>
+            <p class="text-muted mb-0">
+                View aircraft flights and availability timeline.
+            </p>
+        </div>
+
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            Back to Flights
+        </a>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+
+            <form asp-action="Schedule" method="get">
+
+                <div asp-validation-summary="All"
+                     class="text-danger mb-3"></div>
+
+                <div class="row g-3 align-items-end">
+
+                    <div class="col-md-4">
+                        <label class="form-label">Aircraft</label>
+                        <select name="aircraftId"
+                                class="form-select"
+                                asp-items="ViewBag.Aircrafts">
+                            <option value="">Select Aircraft</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label">Start Date</label>
+                        <input type="date"
+                               name="startDate"
+                               class="form-control"
+                               value="@Model.StartDate.ToString("yyyy-MM-dd")"
+                               required />
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label">End Date</label>
+                        <input type="date"
+                               name="endDate"
+                               class="form-control"
+                               value="@Model.EndDate.ToString("yyyy-MM-dd")"
+                               required />
+                    </div>
+
+                    <div class="col-md-2">
+                        <button type="submit"
+                                class="btn btn-primary w-100">
+                            Show Schedule
+                        </button>
+                    </div>
+
+                </div>
+            </form>
+
+        </div>
+    </div>
+
+    @if (Model.AircraftId > 0)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+
+                <h4>
+                    @Model.AircraftRegistrationNumber
+                    <span class="text-muted">
+                        - @Model.AircraftModel
+                    </span>
+                </h4>
+
+                <p class="text-muted mb-0">
+                    @Model.StartDate.ToString("dd MMM yyyy")
+                    -
+                    @Model.EndDate.ToString("dd MMM yyyy")
+                </p>
+
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0">Flight Timeline</h5>
+            </div>
+
+            <div class="card-body">
+
+                <div class="table-responsive aircraft-schedule-wrapper">
+
+                    <table class="table table-bordered aircraft-schedule-table">
+
+                        <thead>
+                            <tr>
+                                <th class="date-column">Date</th>
+
+                                @foreach (var hour in Model.Hours)
+                                {
+                                    <th class="hour-column">
+                                        @hour.ToString("00"):00
+                                    </th>
+                                }
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var day in Model.Days)
+                            {
+                                <tr>
+                                    <td class="date-column">
+                                        <strong>
+                                            @day.Date.ToString("ddd")
+                                        </strong>
+                                        <br />
+                                        <small>
+                                            @day.Date.ToString("dd/MM")
+                                        </small>
+                                    </td>
+
+                                    <td colspan="24" class="timeline-cell">
+
+                                        <div class="timeline-track">
+
+                                            @foreach (var flight in day.Flights)
+                                            {
+                                                var left =
+                                                    flight.StartMinuteOfDay / 1440.0 * 100;
+
+                                                var width =
+                                                    flight.DurationMinutes / 1440.0 * 100;
+
+                                                <div class="flight-block"
+                                                     style="left:@(left.ToString(System.Globalization.CultureInfo.InvariantCulture))%;
+                                                    width:@(width.ToString(System.Globalization.CultureInfo.InvariantCulture))%;"
+                                                     title="@flight.FlightNumber">
+
+                                                    <strong>
+                                                        @flight.FlightNumber
+                                                    </strong>
+
+                                                    <small>
+                                                        @flight.DepartureAirport
+                                                        →
+                                                        @flight.ArrivalAirport
+                                                    </small>
+
+                                                    <small>
+                                                        @flight.DepartureDateTime.ToString("HH:mm")
+                                                        -
+                                                        @flight.ArrivalDateTime.ToString("HH:mm")
+                                                    </small>
+
+                                                </div>
+                                            }
+
+                                        </div>
+
+                                    </td>
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                @if (!Model.Days.Any(d => d.Flights.Any()))
+                {
+                    <div class="alert alert-info mt-3">
+                        No flights found for this aircraft during the selected period.
+                    </div>
+                }
+
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">
+            Select an aircraft and date range to view its schedule.
+        </div>
+    }
+
+</div>
+
+<style>
+    .aircraft-schedule-wrapper {
+        overflow-x: auto;
+    }
+
+    .aircraft-schedule-table {
+        min-width: 1500px;
+        table-layout: fixed;
+    }
+
+    .aircraft-schedule-table th,
+    .aircraft-schedule-table td {
+        text-align: center;
+        vertical-align: middle;
+    }
+
+    .aircraft-schedule-table .date-column {
+        width: 100px;
+        min-width: 100px;
+        background: #f8f9fa;
+    }
+
+    .aircraft-schedule-table .hour-column {
+        width: 60px;
+        min-width: 60px;
+        font-size: 11px;
+    }
+
+    .timeline-cell {
+        padding: 4px !important;
+    }
+
+    .timeline-track {
+        position: relative;
+        height: 65px;
+        min-width: 1440px;
+        background-color: #f8f9fc;
+        background-image: linear-gradient(
+            to right,
+            #dfe3e8 1px,
+            transparent 1px
+        );
+        background-size: calc(100% / 24) 100%;
+    }
+
+    .flight-block {
+        position: absolute;
+        top: 5px;
+        height: 55px;
+        overflow: hidden;
+        background: #2563eb;
+        color: white;
+        border-radius: 5px;
+        padding: 4px;
+        font-size: 10px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        z-index: 2;
+    }
+
+    .flight-block strong,
+    .flight-block small {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+</style>
