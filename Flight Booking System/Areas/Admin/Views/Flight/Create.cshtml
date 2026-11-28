@@ -2,7 +2,7 @@
 @using Flight_Booking_System.Models.ENUM
 
 @{
-    ViewData["Title"] = "Create Flight";
+    ViewData["Title"] = "Create New Flight";
     Layout = "_AdminLayout";
 }
 
@@ -11,9 +11,15 @@
     <!-- Page Header -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
-            <div class="text-muted small mb-2">Flight Operations / Flights / Create</div>
+            <div class="text-muted small mb-2">
+                Flight Operations / Flights / Create
+            </div>
+
             <h2 class="fw-bold mb-1">Create New Flight</h2>
-            <p class="text-muted mb-0">Add a new flight and configure its schedule and details.</p>
+
+            <p class="text-muted mb-0">
+                Add a new flight and configure its schedule and details.
+            </p>
         </div>
 
         <a asp-area="Admin"
@@ -37,6 +43,7 @@
 
                 <div>
                     <h5 class="fw-bold mb-1">Flight Information</h5>
+
                     <p class="text-muted small mb-0">
                         Enter the required information below.
                     </p>
@@ -52,7 +59,7 @@
                   asp-action="Create"
                   method="post"
                   id="createFlightForm"
-                  data-check-url="@Url.Action("CheckAvailability", "Flight", new { area = "Admin" })">
+                  data-available-url="@Url.Action("GetAvailableAircrafts", "Flight", new { area = "Admin" })">
 
                 @Html.AntiForgeryToken()
 
@@ -76,7 +83,8 @@
 
                             <label asp-for="FlightNumber"
                                    class="form-label fw-semibold">
-                                Flight Number <span class="text-danger">*</span>
+                                Flight Number
+                                <span class="text-danger">*</span>
                             </label>
 
                             <input asp-for="FlightNumber"
@@ -92,11 +100,13 @@
 
                             <label asp-for="FlightStatus"
                                    class="form-label fw-semibold">
-                                Flight Status <span class="text-danger">*</span>
+                                Flight Status
+                                <span class="text-danger">*</span>
                             </label>
 
                             <select asp-for="FlightStatus"
-                                    class="form-select">
+                                    class="form-select"
+                                    id="FlightStatus">
 
                                 <option value="@((int)FlightStatus.Scheduled)">
                                     Scheduled
@@ -126,61 +136,6 @@
 
                 <hr class="my-4" />
 
-                <!-- Aircraft & Airline -->
-                <div class="flight-form-section mb-4">
-
-                    <div class="flight-section-title mb-3">
-                        <i class="bi bi-airplane-engines"></i>
-                        <span>Aircraft & Airline</span>
-                    </div>
-
-                    <div class="row g-4">
-
-                        <div class="col-12 col-md-6">
-
-                            <label asp-for="AircraftId"
-                                   class="form-label fw-semibold">
-                                Aircraft <span class="text-danger">*</span>
-                            </label>
-
-                            <select asp-for="AircraftId"
-                                    asp-items="ViewBag.Aircrafts"
-                                    class="form-select">
-
-                                <option value="">-- Select Aircraft --</option>
-
-                            </select>
-
-                            <span asp-validation-for="AircraftId"
-                                  class="text-danger small"></span>
-
-                        </div>
-
-                        <div class="col-12 col-md-6">
-
-                            <label asp-for="AirlineId"
-                                   class="form-label fw-semibold">
-                                Airline <span class="text-danger">*</span>
-                            </label>
-
-                            <select asp-for="AirlineId"
-                                    asp-items="ViewBag.Airlines"
-                                    class="form-select">
-
-                                <option value="">-- Select Airline --</option>
-
-                            </select>
-
-                            <span asp-validation-for="AirlineId"
-                                  class="text-danger small"></span>
-
-                        </div>
-
-                    </div>
-                </div>
-
-                <hr class="my-4" />
-
                 <!-- Route Information -->
                 <div class="flight-form-section mb-4">
 
@@ -195,14 +150,18 @@
 
                             <label asp-for="RouteId"
                                    class="form-label fw-semibold">
-                                Flight Route <span class="text-danger">*</span>
+                                Flight Route
+                                <span class="text-danger">*</span>
                             </label>
 
                             <select asp-for="RouteId"
                                     asp-items="ViewBag.Routes"
-                                    class="form-select">
+                                    class="form-select"
+                                    id="RouteId">
 
-                                <option value="">-- Select Route --</option>
+                                <option value="">
+                                    -- Select Route --
+                                </option>
 
                             </select>
 
@@ -213,23 +172,25 @@
 
                         <div class="col-12 col-md-6">
 
-                            <label asp-for="DayOfWeek"
+                            <label asp-for="AirlineId"
                                    class="form-label fw-semibold">
-                                Day of Week
+                                Airline
+                                <span class="text-danger">*</span>
                             </label>
 
-                            <select asp-for="DayOfWeek"
-                                    asp-items="Html.GetEnumSelectList<DayOfWeek>()"
+                            <select asp-for="AirlineId"
+                                    asp-items="ViewBag.Airlines"
                                     class="form-select"
-                                    id="DayOfWeek">
+                                    id="AirlineId">
+
+                                <option value="">
+                                    -- Select Airline --
+                                </option>
+
                             </select>
 
-                            <span asp-validation-for="DayOfWeek"
+                            <span asp-validation-for="AirlineId"
                                   class="text-danger small"></span>
-
-                            <small class="text-muted">
-                                Automatically calculated from departure date.
-                            </small>
 
                         </div>
 
@@ -286,21 +247,79 @@
 
                         </div>
 
-                        <!-- Availability Check -->
-                        <div class="col-12 mt-2">
+                        <div class="col-12 col-md-6">
 
-                            <button type="button"
-                                    id="checkAvailabilityBtn"
-                                    class="btn btn-outline-primary">
+                            <label asp-for="DayOfWeek"
+                                   class="form-label fw-semibold">
+                                Day of Week
+                            </label>
 
-                                <i class="bi bi-calendar-check me-2"></i>
-                                Check Availability
+                            <select asp-for="DayOfWeek"
+                                    asp-items="Html.GetEnumSelectList<DayOfWeek>()"
+                                    class="form-select"
+                                    id="DayOfWeek">
+                            </select>
 
-                            </button>
+                            <span asp-validation-for="DayOfWeek"
+                                  class="text-danger small"></span>
+
+                            <small class="text-muted">
+                                Automatically calculated from departure date.
+                            </small>
+
+                        </div>
+
+                    </div>
+                </div>
+
+                <hr class="my-4" />
+
+                <!-- Aircraft Selection -->
+                <div class="flight-form-section mb-4">
+
+                    <div class="flight-section-title mb-3">
+                        <i class="bi bi-airplane-engines"></i>
+                        <span>Available Aircraft</span>
+                    </div>
+
+                    <div class="row g-4">
+
+                        <div class="col-12">
+
+                            <label asp-for="AircraftId"
+                                   class="form-label fw-semibold">
+                                Select Available Aircraft
+                                <span class="text-danger">*</span>
+                            </label>
+
+                            <select asp-for="AircraftId"
+                                    asp-items="ViewBag.Aircrafts"
+                                    class="form-select"
+                                    id="AircraftId">
+
+                                <option value="">
+                                    -- Select Route, Airline and Schedule First --
+                                </option>
+
+                            </select>
+
+                            <span asp-validation-for="AircraftId"
+                                  class="text-danger small"></span>
+
+                            <small class="text-muted d-block mt-2">
+                                Available aircraft will be loaded automatically
+                                after selecting the route, airline and flight schedule.
+                            </small>
+
+                        </div>
+
+                        <div class="col-12">
 
                             <div id="availabilityResult"
-                                 class="mt-3"
-                                 style="display:none;">
+                                 class="mt-2"
+                                 style="display:none;"
+                                 role="status"
+                                 aria-live="polite">
                             </div>
 
                         </div>
@@ -336,7 +355,6 @@
 </div>
 
 @section Scripts {
-
     <partial name="_ValidationScriptsPartial" />
 
     <script src="~/js/admin/flight-create.js"

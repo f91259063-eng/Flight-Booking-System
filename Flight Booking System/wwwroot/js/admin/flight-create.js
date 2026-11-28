@@ -3,8 +3,6 @@
 
 document.addEventListener("DOMContentLoaded", function () {
 
-    // Get HTML elements and verify their actual types.
-
     const aircraft = document.getElementById("AircraftId");
     const airline = document.getElementById("AirlineId");
     const route = document.getElementById("RouteId");
@@ -14,7 +12,6 @@ document.addEventListener("DOMContentLoaded", function () {
     const arrival = document.getElementById("ArrivalDateTime");
     const dayOfWeek = document.getElementById("DayOfWeek");
 
-    const checkButton = document.getElementById("checkAvailabilityBtn");
     const result = document.getElementById("availabilityResult");
     const form = document.getElementById("createFlightForm");
 
@@ -25,44 +22,51 @@ document.addEventListener("DOMContentLoaded", function () {
         !(departure instanceof HTMLInputElement) ||
         !(arrival instanceof HTMLInputElement) ||
         !(dayOfWeek instanceof HTMLSelectElement) ||
-        !(checkButton instanceof HTMLButtonElement) ||
         !(result instanceof HTMLDivElement) ||
         !(form instanceof HTMLFormElement)) {
 
-        console.error("One or more Create Flight elements were not found or have an unexpected type.");
+        console.error("Create Flight elements are missing or have an unexpected type.");
         return;
     }
 
-    const checkUrl = form.dataset.checkUrl;
+    const availableUrl = form.dataset.availableUrl;
 
-    if (!checkUrl) {
-        console.error("Availability check URL is missing.");
+    if (!availableUrl) {
+        console.error("Available aircraft URL is missing.");
         return;
     }
 
-    let availabilityConfirmed = false;
     let requestNumber = 0;
+    let currentController = null;
 
-    /**
-     * @param {string} message
-     * @param {"success" | "warning" | "danger" | "info"} [messageType]
-     */
-    function showMessage(message, messageType = "warning") {
+    // Display messages.
 
-        result.className = "alert alert-" + messageType + " mt-3";
+    function showMessage(message, type = "info") {
+
+        result.className = "alert alert-" + type + " mt-3";
         result.textContent = message;
         result.style.display = "block";
     }
 
-    // Reset availability confirmation.
-
-    function resetAvailability() {
-
-        availabilityConfirmed = false;
-        requestNumber++;
+    function hideMessage() {
 
         result.style.display = "none";
         result.textContent = "";
+    }
+
+    // Clear aircraft options.
+
+    function clearAircrafts(message = "Select route, airline and flight times first") {
+
+        aircraft.innerHTML = "";
+
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = message;
+
+        aircraft.appendChild(option);
+        aircraft.value = "";
+        aircraft.disabled = true;
     }
 
     // Update day of week from departure date.
@@ -93,7 +97,7 @@ document.addEventListener("DOMContentLoaded", function () {
         dayOfWeek.value = selectedDate.getDay().toString();
     }
 
-    // Validate departure and arrival dates.
+    // Validate flight times.
 
     function isValidSchedule() {
 
@@ -104,75 +108,33 @@ document.addEventListener("DOMContentLoaded", function () {
         return arrival.value > departure.value;
     }
 
-    // Get selected flight values.
+    // Check whether enough information is available.
 
-    function getFlightValues() {
+    function hasRequiredValues() {
 
-        return {
-            aircraftId: aircraft.value,
-            airlineId: airline.value,
-            routeId: route.value,
-            flightStatus: flightStatus.value,
-            departureDateTime: departure.value,
-            arrivalDateTime: arrival.value
-        };
+        return airline.value !== "" &&
+            route.value !== "" &&
+            departure.value !== "" &&
+            arrival.value !== "";
     }
 
-    /**
-     * @typedef {Object} FlightValues
-     * @property {string} aircraftId
-     * @property {string} airlineId
-     * @property {string} routeId
-     * @property {string} flightStatus
-     * @property {string} departureDateTime
-     * @property {string} arrivalDateTime
-     */
+    // Load available aircraft automatically.
 
-    /**
-     * Check whether the form values are unchanged.
-     * @param {FlightValues} values
-     * @returns {boolean}
-     */
-    function flightValuesUnchanged(values) {
+    async function loadAvailableAircrafts() {
 
-        return values.aircraftId === aircraft.value &&
-            values.airlineId === airline.value &&
-            values.routeId === route.value &&
-            values.flightStatus === flightStatus.value &&
-            values.departureDateTime === departure.value &&
-            values.arrivalDateTime === arrival.value;
-    }
+        requestNumber++;
 
-    // Reset availability when a relevant field changes.
+        const currentRequest = requestNumber;
 
-    aircraft.addEventListener("change", resetAvailability);
-    airline.addEventListener("change", resetAvailability);
-    route.addEventListener("change", resetAvailability);
-    flightStatus.addEventListener("change", resetAvailability);
-    arrival.addEventListener("change", resetAvailability);
+        if (currentController) {
+            currentController.abort();
+            currentController = null;
+        }
 
-    departure.addEventListener("change", function () {
-        resetAvailability();
-        updateDayOfWeek();
-    });
+        clearAircrafts();
+        hideMessage();
 
-    // Check aircraft availability.
-
-    checkButton.addEventListener("click", async function () {
-
-        resetAvailability();
-
-        if (!aircraft.value ||
-            !airline.value ||
-            !route.value ||
-            !departure.value ||
-            !arrival.value) {
-
-            showMessage(
-                "Please complete all flight information first.",
-                "warning"
-            );
-
+        if (!hasRequiredValues()) {
             return;
         }
 
@@ -188,93 +150,160 @@ document.addEventListener("DOMContentLoaded", function () {
 
         updateDayOfWeek();
 
-        const selectedValues = getFlightValues();
-        const currentRequest = requestNumber;
+        aircraft.disabled = true;
 
-        checkButton.disabled = true;
-        checkButton.textContent = "Checking...";
+        const loadingOption = document.createElement("option");
+        loadingOption.value = "";
+        loadingOption.textContent = "Loading available aircraft...";
+        aircraft.innerHTML = "";
+        aircraft.appendChild(loadingOption);
+
+        const controller = new AbortController();
+        currentController = controller;
 
         try {
 
-            const url = new URL(checkUrl, window.location.origin);
+            const url = new URL(availableUrl, window.location.origin);
 
-            url.searchParams.set("aircraftId", selectedValues.aircraftId);
-            url.searchParams.set("airlineId", selectedValues.airlineId);
-            url.searchParams.set("routeId", selectedValues.routeId);
-            url.searchParams.set("flightStatus", selectedValues.flightStatus);
-
-            url.searchParams.set(
-                "departureDateTime",
-                selectedValues.departureDateTime
-            );
-
-            url.searchParams.set(
-                "arrivalDateTime",
-                selectedValues.arrivalDateTime
-            );
+            url.searchParams.set("airlineId", airline.value);
+            url.searchParams.set("routeId", route.value);
+            url.searchParams.set("departureDateTime", departure.value);
+            url.searchParams.set("arrivalDateTime", arrival.value);
+            url.searchParams.set("flightStatus", flightStatus.value);
 
             const response = await fetch(url.toString(), {
                 method: "GET",
                 headers: {
                     "Accept": "application/json"
-                }
+                },
+                signal: controller.signal
             });
 
             if (!response.ok) {
-                throw new Error("Availability check failed.");
+                throw new Error("Unable to load available aircraft.");
             }
 
             const data = await response.json();
-
-            if (currentRequest !== requestNumber ||
-                !flightValuesUnchanged(selectedValues)) {
-                return;
-            }
-
-            if (data.available === true) {
-
-                showMessage(
-                    data.message || "Aircraft is available for this flight.",
-                    "success"
-                );
-
-                availabilityConfirmed = true;
-
-            } else {
-
-                showMessage(
-                    data.message || "Aircraft is not available for this flight.",
-                    "danger"
-                );
-
-                availabilityConfirmed = false;
-            }
-
-        } catch (error) {
 
             if (currentRequest !== requestNumber) {
                 return;
             }
 
-            availabilityConfirmed = false;
+            aircraft.innerHTML = "";
+
+            const placeholder = document.createElement("option");
+            placeholder.value = "";
+            placeholder.textContent = "Select an available aircraft";
+
+            aircraft.appendChild(placeholder);
+
+            if (!data.success) {
+
+                aircraft.disabled = true;
+
+                showMessage(
+                    data.message || "Unable to check aircraft availability.",
+                    "danger"
+                );
+
+                return;
+            }
+
+            if (!Array.isArray(data.aircrafts) ||
+                data.aircrafts.length === 0) {
+
+                aircraft.disabled = true;
+
+                showMessage(
+                    data.message || "No aircraft available for this route and time.",
+                    "warning"
+                );
+
+                return;
+            }
+
+            data.aircrafts.forEach(function (item) {
+
+                if (item.id === undefined ||
+                    item.displayName === undefined) {
+                    return;
+                }
+
+                const option = document.createElement("option");
+
+                option.value = String(item.id);
+                option.textContent = item.displayName;
+
+                aircraft.appendChild(option);
+            });
+
+            if (aircraft.options.length <= 1) {
+
+                aircraft.disabled = true;
+
+                showMessage(
+                    "No valid aircraft were returned.",
+                    "warning"
+                );
+
+                return;
+            }
+
+            aircraft.disabled = false;
 
             showMessage(
-                "Unable to check availability. Please try again.",
+                data.message || "Available aircraft loaded successfully.",
+                "success"
+            );
+
+        } catch (error) {
+
+            if (error.name === "AbortError") {
+                return;
+            }
+
+            if (currentRequest !== requestNumber) {
+                return;
+            }
+
+            clearAircrafts("Unable to load aircraft");
+
+            showMessage(
+                "Unable to load available aircraft. Please try again.",
                 "danger"
             );
 
-            console.error("Availability error:", error);
+            console.error("Aircraft availability error:", error);
 
         } finally {
 
-            checkButton.disabled = false;
-
-            checkButton.innerHTML =
-                '<i class="bi bi-calendar-check me-2"></i> Check Availability';
+            if (currentRequest === requestNumber) {
+                currentController = null;
+            }
         }
+    }
+
+    // Reload aircraft when route, airline or schedule changes.
+
+    route.addEventListener("change", loadAvailableAircrafts);
+    airline.addEventListener("change", loadAvailableAircrafts);
+
+    departure.addEventListener("change", function () {
+        updateDayOfWeek();
+        loadAvailableAircrafts();
     });
 
-    // Prevent form submission without a successful availability check.
+    arrival.addEventListener("change", loadAvailableAircrafts);
+
+    flightStatus.addEventListener("change", loadAvailableAircrafts);
+
+    // Initial aircraft state.
+
+    clearAircrafts();
+
+    updateDayOfWeek();
+
+    // Final client-side validation before submitting.
 
     form.addEventListener("submit", function (event) {
 
@@ -282,8 +311,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
             event.preventDefault();
 
-            availabilityConfirmed = false;
-
             showMessage(
                 "Arrival date and time must be after departure date and time.",
                 "danger"
@@ -292,26 +319,20 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        if (!availabilityConfirmed) {
+        if (!aircraft.value || aircraft.disabled) {
 
             event.preventDefault();
 
             showMessage(
-                "Please check aircraft availability before saving.",
+                "Please select an available aircraft before saving.",
                 "warning"
             );
 
-            result.scrollIntoView({
+            aircraft.scrollIntoView({
                 behavior: "smooth",
                 block: "center"
             });
-
-            return;
         }
     });
-
-    // Initial setup.
-
-    updateDayOfWeek();
 
 });

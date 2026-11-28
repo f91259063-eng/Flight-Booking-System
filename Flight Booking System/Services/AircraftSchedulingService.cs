@@ -30,13 +30,13 @@ namespace Flight_Booking_System.Services
             DateTime arrivalDateTime,
             int? excludeFlightId = null)
         {
-            // Validate flight times
+            // 1. Validate flight times.
             if (arrivalDateTime <= departureDateTime)
             {
                 return "Arrival time must be later than departure time.";
             }
 
-            // Get aircraft
+            // 2. Get aircraft.
             var aircraft = await _context.Aircrafts
                 .AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Id == aircraftId);
@@ -46,13 +46,13 @@ namespace Flight_Booking_System.Services
                 return "Selected aircraft was not found.";
             }
 
-            // Validate airline
+            // 3. Validate airline.
             if (aircraft.AirlineId != airlineId)
             {
                 return "The selected aircraft does not belong to the selected airline.";
             }
 
-            // Get route
+            // 4. Get selected route.
             var route = await _context.Routes
                 .AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Id == routeId);
@@ -62,7 +62,7 @@ namespace Flight_Booking_System.Services
                 return "Selected route was not found.";
             }
 
-            // Get all non-cancelled flights for this aircraft
+            // 5. Get all non-cancelled flights.
             var existingFlights = await _context.Flights
                 .AsNoTracking()
                 .Include(f => f.Route)
@@ -74,10 +74,25 @@ namespace Flight_Booking_System.Services
                 .OrderBy(f => f.DepartureDateTime)
                 .ToListAsync();
 
-            // =====================================
-            // Check overlapping flights
-            // =====================================
+            // 6. Check InProgress flights.
+            var inProgressFlight = existingFlights.FirstOrDefault(f =>
+                f.FlightStatus == FlightStatus.InProgress);
 
+            if (inProgressFlight != null)
+            {
+                return $"Aircraft is assigned to flight {inProgressFlight.FlightNumber}, which is still in progress. Complete that flight first.";
+            }
+
+            // 7. Check invalid existing flight times.
+            var invalidFlight = existingFlights.FirstOrDefault(f =>
+                f.ArrivalDateTime <= f.DepartureDateTime);
+
+            if (invalidFlight != null)
+            {
+                return $"Existing flight {invalidFlight.FlightNumber} has invalid departure and arrival times.";
+            }
+
+            // 8. Check overlapping flights.
             var overlappingFlight = existingFlights.FirstOrDefault(f =>
                 departureDateTime < f.ArrivalDateTime &&
                 arrivalDateTime > f.DepartureDateTime);
@@ -87,43 +102,37 @@ namespace Flight_Booking_System.Services
                 return $"Aircraft is already assigned to flight {overlappingFlight.FlightNumber} during this time.";
             }
 
-            // =====================================
-            // Get previous flight
-            // =====================================
-
+            // 9. Find the nearest previous flight.
             var previousFlight = existingFlights
                 .Where(f => f.DepartureDateTime < departureDateTime)
                 .OrderByDescending(f => f.DepartureDateTime)
                 .FirstOrDefault();
 
-            // =====================================
-            // Get next flight
-            // =====================================
-
+            // 10. Find the nearest next flight.
             var nextFlight = existingFlights
-                .Where(f => f.DepartureDateTime >= departureDateTime)
+                .Where(f => f.DepartureDateTime >= arrivalDateTime)
                 .OrderBy(f => f.DepartureDateTime)
                 .FirstOrDefault();
 
-            // =====================================
-            // Validate departure airport
-            // =====================================
+            // 11. Determine aircraft location.
+            int currentAirportId;
 
-            if (previousFlight != null)
+            if (previousFlight == null)
+            {
+                currentAirportId = aircraft.BaseAirportId;
+            }
+            else
             {
                 if (previousFlight.Route == null)
                 {
                     return "Previous flight route information is missing.";
                 }
 
-                // Aircraft must arrive at the departure airport
-                // of the new flight.
-                if (previousFlight.Route.ToAirportId != route.FromAirportId)
+                if (previousFlight.ArrivalDateTime > departureDateTime)
                 {
-                    return "Aircraft is not available at the departure airport. It must arrive at this airport first.";
+                    return $"Aircraft is still assigned to flight {previousFlight.FlightNumber}.";
                 }
 
-                // Minimum turnaround time
                 var earliestDeparture = previousFlight.ArrivalDateTime
                     .AddMinutes(TurnaroundMinutes);
 
@@ -131,20 +140,17 @@ namespace Flight_Booking_System.Services
                 {
                     return $"Aircraft needs at least {TurnaroundMinutes} minutes between flights.";
                 }
+
+                currentAirportId = previousFlight.Route.ToAirportId;
             }
-            else
+
+            // 12. Validate departure airport.
+            if (currentAirportId != route.FromAirportId)
             {
-                // First flight must start from the aircraft base airport.
-                if (aircraft.BaseAirportId != route.FromAirportId)
-                {
-                    return "Aircraft must start its first flight from its base airport.";
-                }
+                return $"Aircraft is at airport {currentAirportId}, but the selected route departs from airport {route.FromAirportId}.";
             }
 
-            // =====================================
-            // Validate next flight
-            // =====================================
-
+            // 13. Validate next flight.
             if (nextFlight != null)
             {
                 if (nextFlight.Route == null)
@@ -152,13 +158,11 @@ namespace Flight_Booking_System.Services
                     return "Next flight route information is missing.";
                 }
 
-                // New flight must arrive where the next flight departs.
                 if (route.ToAirportId != nextFlight.Route.FromAirportId)
                 {
                     return "Aircraft will not be at the departure airport of its next scheduled flight.";
                 }
 
-                // Minimum turnaround time before the next flight.
                 var earliestNextDeparture = arrivalDateTime
                     .AddMinutes(TurnaroundMinutes);
 

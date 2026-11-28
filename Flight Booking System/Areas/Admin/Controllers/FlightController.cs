@@ -41,7 +41,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
         // =====================================
 
         private async Task LoadDropdowns(
-            int? aircraftId = null,
+            int? aircraftId = null, 
             int? airlineId = null,
             int? routeId = null)
         {
@@ -222,7 +222,6 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                         new AircraftScheduleFlightViewModel
                         {
                             FlightId = flight.Id,
-
                             FlightNumber = flight.FlightNumber,
 
                             DepartureAirport =
@@ -261,11 +260,126 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
         // =====================================
 
         // GET: Admin/Flight/Create
+        [HttpGet]
         public async Task<IActionResult> Create()
         {
             await LoadDropdowns();
             return View();
         }
+
+        // =====================================
+        // Get Available Aircrafts - AJAX
+        // =====================================
+
+        // GET: Admin/Flight/GetAvailableAircrafts
+
+        // GET: Admin/Flight/GetAvailableAircrafts
+        [HttpGet]
+        public async Task<IActionResult> GetAvailableAircrafts(
+            int airlineId,
+            int routeId,
+            DateTime departureDateTime,
+            DateTime arrivalDateTime,
+            FlightStatus flightStatus = FlightStatus.Scheduled)
+        {
+            if (airlineId <= 0 || routeId <= 0)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = "Please select airline and route.",
+                    aircrafts = Array.Empty<object>()
+                });
+            }
+
+            if (departureDateTime == default ||
+                arrivalDateTime == default ||
+                arrivalDateTime <= departureDateTime)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = "Please enter valid departure and arrival dates.",
+                    aircrafts = Array.Empty<object>()
+                });
+            }
+
+            var route = await _context.Routes
+                .AsNoTracking()
+                .FirstOrDefaultAsync(r => r.Id == routeId);
+
+            if (route == null)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = "Selected route was not found.",
+                    aircrafts = Array.Empty<object>()
+                });
+            }
+
+            var companyAircrafts = await _context.Aircrafts
+                .AsNoTracking()
+                .Where(a => a.AirlineId == airlineId)
+                .OrderBy(a => a.RegistrationNumber)
+                .ToListAsync();
+
+            var availableAircrafts = new List<object>();
+            var rejectedAircrafts = new List<string>();
+
+            foreach (var aircraft in companyAircrafts)
+            {
+                if (flightStatus == FlightStatus.Cancelled)
+                {
+                    availableAircrafts.Add(new
+                    {
+                        id = aircraft.Id,
+                        displayName = $"{aircraft.RegistrationNumber} - {aircraft.Model} - Capacity: {aircraft.Capacity}"
+                    });
+
+                    continue;
+                }
+
+                var schedulingError =
+                    await _aircraftSchedulingService.ValidateFlightAsync(
+                        aircraft.Id,
+                        airlineId,
+                        routeId,
+                        departureDateTime,
+                        arrivalDateTime
+                    );
+
+                if (string.IsNullOrWhiteSpace(schedulingError))
+                {
+                    availableAircrafts.Add(new
+                    {
+                        id = aircraft.Id,
+                        displayName = $"{aircraft.RegistrationNumber} - {aircraft.Model} - Capacity: {aircraft.Capacity}"
+                    });
+                }
+                else
+                {
+                    rejectedAircrafts.Add(
+                        $"Aircraft {aircraft.RegistrationNumber}: {schedulingError}"
+                    );
+                }
+            }
+
+            var message = availableAircrafts.Count > 0
+                ? "Available aircrafts loaded successfully."
+                : rejectedAircrafts.Count > 0
+                    ? string.Join(" | ", rejectedAircrafts)
+                    : "No aircrafts found for this airline.";
+
+            return Json(new
+            {
+                success = true,
+                message,
+                aircrafts = availableAircrafts,
+                rejectedAircrafts
+            });
+        }
+
 
         // =====================================
         // Get Aircraft Schedule - AJAX
@@ -298,7 +412,6 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             var result = flights.Select(f => new
             {
                 flightId = f.Id,
-
                 flightNumber = f.FlightNumber,
 
                 departureDateTime =
@@ -319,7 +432,10 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             return Json(result);
         }
 
-        // POST: Admin/Flight/Create
+        // =====================================
+        // Create - POST
+        // =====================================
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Flight flight)
@@ -400,6 +516,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
         // =====================================
 
         // GET: Admin/Flight/Edit/5
+        [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
             var flight = await _context.Flights
@@ -423,7 +540,6 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
         // =====================================
 
         // GET: Admin/Flight/CheckAvailability
-
         [HttpGet]
         public async Task<IActionResult> CheckAvailability(
             int aircraftId,
@@ -442,7 +558,8 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                 });
             }
 
-            if (departureDateTime == default || arrivalDateTime == default)
+            if (departureDateTime == default ||
+                arrivalDateTime == default)
             {
                 return Json(new
                 {
@@ -525,8 +642,10 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             });
         }
 
+        // =====================================
+        // Edit - POST
+        // =====================================
 
-        // POST: Admin/Flight/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(
@@ -705,6 +824,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
         // =====================================
 
         // GET: Admin/Flight/Delete/5
+        [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
             var flight = await _context.Flights
