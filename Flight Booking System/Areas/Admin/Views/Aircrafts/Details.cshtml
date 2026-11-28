@@ -27,7 +27,7 @@
 
         <div class="d-flex flex-wrap gap-2">
             <a asp-area="Admin"
-               asp-controller="Aircraft"
+               asp-controller="Aircrafts"
                asp-action="Edit"
                asp-route-id="@Model.Id"
                class="btn btn-primary">
@@ -36,7 +36,7 @@
             </a>
 
             <a asp-area="Admin"
-               asp-controller="Aircraft"
+               asp-controller="Aircrafts"
                asp-action="Index"
                class="btn btn-light border">
                 <i class="bi bi-arrow-left me-2"></i>
@@ -139,6 +139,13 @@
                     <div class="text-muted small mb-2">Airline</div>
                     <h6 class="fw-bold mb-0">
                         @(Model.AirlineName ?? "Not specified")
+                    </h6>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                    <div class="text-muted small mb-2">Base Airport</div>
+                    <h6 class="fw-bold mb-0">
+                        @(Model.BaseAirportName ?? "Not specified")
                     </h6>
                 </div>
 

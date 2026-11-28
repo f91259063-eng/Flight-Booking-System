@@ -30,26 +30,39 @@ namespace Flight_Booking_System.Services
             DateTime arrivalDateTime,
             int? excludeFlightId = null)
         {
+            // Validate flight times
             if (arrivalDateTime <= departureDateTime)
+            {
                 return "Arrival time must be later than departure time.";
+            }
 
+            // Get aircraft
             var aircraft = await _context.Aircrafts
                 .AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Id == aircraftId);
 
             if (aircraft == null)
+            {
                 return "Selected aircraft was not found.";
+            }
 
+            // Validate airline
             if (aircraft.AirlineId != airlineId)
+            {
                 return "The selected aircraft does not belong to the selected airline.";
+            }
 
+            // Get route
             var route = await _context.Routes
                 .AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Id == routeId);
 
             if (route == null)
+            {
                 return "Selected route was not found.";
+            }
 
+            // Get all non-cancelled flights for this aircraft
             var existingFlights = await _context.Flights
                 .AsNoTracking()
                 .Include(f => f.Route)
@@ -61,6 +74,10 @@ namespace Flight_Booking_System.Services
                 .OrderBy(f => f.DepartureDateTime)
                 .ToListAsync();
 
+            // =====================================
+            // Check overlapping flights
+            // =====================================
+
             var overlappingFlight = existingFlights.FirstOrDefault(f =>
                 departureDateTime < f.ArrivalDateTime &&
                 arrivalDateTime > f.DepartureDateTime);
@@ -70,27 +87,43 @@ namespace Flight_Booking_System.Services
                 return $"Aircraft is already assigned to flight {overlappingFlight.FlightNumber} during this time.";
             }
 
+            // =====================================
+            // Get previous flight
+            // =====================================
+
             var previousFlight = existingFlights
                 .Where(f => f.DepartureDateTime < departureDateTime)
                 .OrderByDescending(f => f.DepartureDateTime)
                 .FirstOrDefault();
+
+            // =====================================
+            // Get next flight
+            // =====================================
 
             var nextFlight = existingFlights
                 .Where(f => f.DepartureDateTime >= departureDateTime)
                 .OrderBy(f => f.DepartureDateTime)
                 .FirstOrDefault();
 
-            // Validate previous flight
+            // =====================================
+            // Validate departure airport
+            // =====================================
+
             if (previousFlight != null)
             {
                 if (previousFlight.Route == null)
+                {
                     return "Previous flight route information is missing.";
+                }
 
+                // Aircraft must arrive at the departure airport
+                // of the new flight.
                 if (previousFlight.Route.ToAirportId != route.FromAirportId)
                 {
                     return "Aircraft is not available at the departure airport. It must arrive at this airport first.";
                 }
 
+                // Minimum turnaround time
                 var earliestDeparture = previousFlight.ArrivalDateTime
                     .AddMinutes(TurnaroundMinutes);
 
@@ -99,18 +132,33 @@ namespace Flight_Booking_System.Services
                     return $"Aircraft needs at least {TurnaroundMinutes} minutes between flights.";
                 }
             }
+            else
+            {
+                // First flight must start from the aircraft base airport.
+                if (aircraft.BaseAirportId != route.FromAirportId)
+                {
+                    return "Aircraft must start its first flight from its base airport.";
+                }
+            }
 
+            // =====================================
             // Validate next flight
+            // =====================================
+
             if (nextFlight != null)
             {
                 if (nextFlight.Route == null)
+                {
                     return "Next flight route information is missing.";
+                }
 
+                // New flight must arrive where the next flight departs.
                 if (route.ToAirportId != nextFlight.Route.FromAirportId)
                 {
                     return "Aircraft will not be at the departure airport of its next scheduled flight.";
                 }
 
+                // Minimum turnaround time before the next flight.
                 var earliestNextDeparture = arrivalDateTime
                     .AddMinutes(TurnaroundMinutes);
 

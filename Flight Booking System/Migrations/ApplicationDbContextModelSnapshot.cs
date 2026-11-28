@@ -111,6 +111,9 @@ namespace Flight_Booking_System.Migrations
                     b.Property<int>("AirlineId")
                         .HasColumnType("int");
 
+                    b.Property<int>("BaseAirportId")
+                        .HasColumnType("int");
+
                     b.Property<int>("Capacity")
                         .HasColumnType("int");
 
@@ -125,6 +128,8 @@ namespace Flight_Booking_System.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AirlineId");
+
+                    b.HasIndex("BaseAirportId");
 
                     b.ToTable("Aircrafts");
                 });
@@ -931,7 +936,15 @@ namespace Flight_Booking_System.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Flight_Booking_System.Models.AirPort", "BaseAirport")
+                        .WithMany()
+                        .HasForeignKey("BaseAirportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Airline");
+
+                    b.Navigation("BaseAirport");
                 });
 
             modelBuilder.Entity("Flight_Booking_System.Models.AircraftClass", b =>

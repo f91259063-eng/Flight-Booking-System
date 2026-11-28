@@ -10,6 +10,7 @@ namespace Flight_Booking_System.ViewModels
         public string RegistrationNumber { get; set; } = string.Empty;
 
         public string Model { get; set; } = string.Empty;
+        public string? BaseAirportName { get; set; }
 
         public int Capacity { get; set; }
 
@@ -25,6 +26,7 @@ namespace Flight_Booking_System.ViewModels
         public string ClassName { get; set; } = string.Empty;
 
         public int NumberOfSeats { get; set; }
+       
 
         public List<Seat> Seats { get; set; } = new();
     }

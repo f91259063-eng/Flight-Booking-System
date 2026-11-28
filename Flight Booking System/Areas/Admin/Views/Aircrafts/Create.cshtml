@@ -8,6 +8,9 @@
 
     var airlines = ViewBag.Airlines as IEnumerable<Flight_Booking_System.Models.Airline>
         ?? Enumerable.Empty<Flight_Booking_System.Models.Airline>();
+
+    var airPorts = ViewBag.AirPorts as IEnumerable<Flight_Booking_System.Models.AirPort>
+        ?? Enumerable.Empty<Flight_Booking_System.Models.AirPort>();
 }
 
 <div class="container-fluid py-4" dir="ltr">
@@ -27,7 +30,7 @@
         </div>
 
         <a asp-area="Admin"
-           asp-controller="Aircraft"
+           asp-controller="Aircrafts"
            asp-action="Index"
            class="btn btn-light border">
             <i class="bi bi-arrow-left me-1"></i>
@@ -62,7 +65,7 @@
                 <div class="card-body p-4">
 
                     <form asp-area="Admin"
-                          asp-controller="Aircraft"
+                          asp-controller="Aircrafts"
                           asp-action="Create"
                           method="post">
 
@@ -104,6 +107,39 @@
                             <span asp-validation-for="AirlineId"
                                   class="text-danger small">
                             </span>
+
+                        </div>
+
+                        <!-- Base Airport -->
+                        <div class="mb-4">
+
+                            <label asp-for="BaseAirportId"
+                                   class="form-label fw-semibold">
+                                Base Airport
+                                <span class="text-danger">*</span>
+                            </label>
+
+                            <div class="input-group">
+                                <span class="input-group-text bg-light">
+                                    <i class="bi bi-geo-alt text-muted"></i>
+                                </span>
+
+                                <select asp-for="BaseAirportId"
+                                        class="form-select"
+                                        asp-items="@(new SelectList(airPorts, "Id", "Name"))">
+
+                                    <option value="">-- Select Base Airport --</option>
+
+                                </select>
+                            </div>
+
+                            <span asp-validation-for="BaseAirportId"
+                                  class="text-danger small">
+                            </span>
+
+                            <small class="form-text text-muted">
+                                The airport where this aircraft is initially based.
+                            </small>
 
                         </div>
 
@@ -201,7 +237,7 @@
                         <div class="d-flex flex-wrap justify-content-end gap-2">
 
                             <a asp-area="Admin"
-                               asp-controller="Aircraft"
+                               asp-controller="Aircrafts"
                                asp-action="Index"
                                class="btn btn-light border px-4">
                                 <i class="bi bi-x-circle me-1"></i>

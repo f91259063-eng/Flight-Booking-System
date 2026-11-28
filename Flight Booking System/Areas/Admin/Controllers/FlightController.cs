@@ -335,7 +335,10 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                 return View(flight);
             }
 
-            // Validate aircraft schedule
+            // Calculate day of week from departure date.
+            flight.DayOfWeek = flight.DepartureDateTime.DayOfWeek;
+
+            // Validate aircraft schedule.
             // Cancelled flights do not occupy the aircraft.
             if (flight.FlightStatus != FlightStatus.Cancelled)
             {
@@ -415,14 +418,20 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             return View(flight);
         }
 
+        // =====================================
+        // Check Flight Availability - AJAX
+        // =====================================
+
+        // GET: Admin/Flight/CheckAvailability
 
         [HttpGet]
         public async Task<IActionResult> CheckAvailability(
-    int aircraftId,
-    int airlineId,
-    int routeId,
-    DateTime departureDateTime,
-    DateTime arrivalDateTime)
+            int aircraftId,
+            int airlineId,
+            int routeId,
+            DateTime departureDateTime,
+            DateTime arrivalDateTime,
+            FlightStatus flightStatus = FlightStatus.Scheduled)
         {
             if (aircraftId <= 0 || airlineId <= 0 || routeId <= 0)
             {
@@ -433,29 +442,89 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                 });
             }
 
-            var error = await _aircraftSchedulingService.ValidateFlightAsync(
-                aircraftId,
-                airlineId,
-                routeId,
-                departureDateTime,
-                arrivalDateTime
-            );
-
-            if (error != null)
+            if (departureDateTime == default || arrivalDateTime == default)
             {
                 return Json(new
                 {
                     available = false,
-                    message = error
+                    message = "Please enter valid departure and arrival dates."
                 });
+            }
+
+            if (arrivalDateTime <= departureDateTime)
+            {
+                return Json(new
+                {
+                    available = false,
+                    message = "Arrival date and time must be after departure."
+                });
+            }
+
+            var aircraft = await _context.Aircrafts
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Id == aircraftId);
+
+            if (aircraft == null)
+            {
+                return Json(new
+                {
+                    available = false,
+                    message = "Selected aircraft was not found."
+                });
+            }
+
+            if (aircraft.AirlineId != airlineId)
+            {
+                return Json(new
+                {
+                    available = false,
+                    message = "The selected aircraft does not belong to the selected airline."
+                });
+            }
+
+            var routeExists = await _context.Routes
+                .AsNoTracking()
+                .AnyAsync(r => r.Id == routeId);
+
+            if (!routeExists)
+            {
+                return Json(new
+                {
+                    available = false,
+                    message = "Selected route was not found."
+                });
+            }
+
+            if (flightStatus != FlightStatus.Cancelled)
+            {
+                var schedulingError =
+                    await _aircraftSchedulingService.ValidateFlightAsync(
+                        aircraftId,
+                        airlineId,
+                        routeId,
+                        departureDateTime,
+                        arrivalDateTime
+                    );
+
+                if (!string.IsNullOrWhiteSpace(schedulingError))
+                {
+                    return Json(new
+                    {
+                        available = false,
+                        message = schedulingError
+                    });
+                }
             }
 
             return Json(new
             {
                 available = true,
-                message = "Aircraft is available for the selected schedule."
+                message = flightStatus == FlightStatus.Cancelled
+                    ? "Cancelled flight does not occupy the aircraft."
+                    : "Aircraft is available for the selected schedule."
             });
         }
+
 
         // POST: Admin/Flight/Edit/5
         [HttpPost]
@@ -485,7 +554,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             if (existingFlight == null)
                 return NotFound();
 
-            // Validate aircraft schedule
+            // Validate aircraft schedule.
             // Exclude the current flight from schedule validation.
             // Cancelled flights do not occupy the aircraft.
             if (flight.FlightStatus != FlightStatus.Cancelled)
@@ -517,11 +586,11 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                 }
             }
 
-            // Save old values
+            // Save old values.
             var oldStatus = existingFlight.FlightStatus;
             var oldFlightNumber = existingFlight.FlightNumber;
 
-            // Update flight
+            // Update flight.
             existingFlight.AircraftId = flight.AircraftId;
             existingFlight.AirlineId = flight.AirlineId;
             existingFlight.RouteId = flight.RouteId;
@@ -534,7 +603,9 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             existingFlight.ArrivalDateTime =
                 flight.ArrivalDateTime;
 
-            existingFlight.DayOfWeek = flight.DayOfWeek;
+            // Calculate day of week from departure date.
+            existingFlight.DayOfWeek =
+                flight.DepartureDateTime.DayOfWeek;
 
             _repository.Update(existingFlight);
 
@@ -548,7 +619,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // Activity Log
+            // Activity Log.
             await _activityLogService.LogAsync(
                 nameof(FlightController),
                 nameof(Edit),
@@ -572,7 +643,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             if (oldStatus != FlightStatus.Completed &&
                 existingFlight.FlightStatus == FlightStatus.Completed)
             {
-                // Get bookings connected to this flight
+                // Get bookings connected to this flight.
                 var bookingIds = await _context.Tickets
                     .AsNoTracking()
                     .Where(t => t.FlightId == existingFlight.Id)
@@ -580,7 +651,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                     .Distinct()
                     .ToListAsync();
 
-                // Only confirmed bookings
+                // Only confirmed bookings.
                 var bookings = await _context.Bookings
                     .AsNoTracking()
                     .Where(b =>
@@ -664,7 +735,19 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             if (flight == null)
                 return NotFound();
 
-            // Save information before deleting
+            // Prevent deleting flights linked to tickets.
+            var hasTickets = await _context.Tickets
+                .AnyAsync(t => t.FlightId == id);
+
+            if (hasTickets)
+            {
+                TempData["Error"] =
+                    "This flight cannot be deleted because it has booked tickets. Cancel the flight instead.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            // Save information before deleting.
             var flightNumber = flight.FlightNumber;
             var flightStatus = flight.FlightStatus;
 

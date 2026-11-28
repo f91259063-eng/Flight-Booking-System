@@ -1,50 +1,75 @@
-﻿using System.Linq.Expressions;
+﻿
+using System.Linq.Expressions;
 
 using Flight_Booking_System.Models;
 using Flight_Booking_System.ModelsServices;
 using Flight_Booking_System.Repositories;
 using Flight_Booking_System.ViewModels;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Flight_Booking_System.Areas.Admin.Controllers
 {
     [Area("Admin")]
-    public class AircraftController : Controller
+    public class AircraftsController : Controller
     {
         private readonly IRepository<Aircraft> _repositoryAircraft;
         private readonly IRepository<Airline> _repositoryAirline;
+        private readonly IRepository<AirPort> _repositoryAirPort;
         private readonly IRepository<AircraftClass> _repositoryAircraftClass;
         private readonly IRepository<Seat> _repositorySeat;
         private readonly IActivityLogService _activityLogService;
 
-        public AircraftController(
+        public AircraftsController(
             IRepository<Aircraft> repositoryAircraft,
             IRepository<Airline> repositoryAirline,
+            IRepository<AirPort> repositoryAirPort,
             IRepository<AircraftClass> repositoryAircraftClass,
             IRepository<Seat> repositorySeat,
             IActivityLogService activityLogService)
         {
             _repositoryAircraft = repositoryAircraft;
             _repositoryAirline = repositoryAirline;
+            _repositoryAirPort = repositoryAirPort;
             _repositoryAircraftClass = repositoryAircraftClass;
             _repositorySeat = repositorySeat;
             _activityLogService = activityLogService;
         }
 
-        // GET: Admin/Aircraft
+        // Load dropdown lists
+        private async Task LoadDropdowns()
+        {
+            ViewBag.Airlines = await _repositoryAirline.GetAllAsync();
+            ViewBag.AirPorts = await _repositoryAirPort.GetAllAsync();
+        }
+
+        // Validate selected airport
+        private async Task<bool> AirportExists(int airportId)
+        {
+            if (airportId <= 0)
+                return false;
+
+            var airport = await _repositoryAirPort.GetOneAsync(
+                x => x.Id == airportId);
+
+            return airport != null;
+        }
+
+        // GET: Admin/Aircrafts
         [HttpGet]
         public async Task<IActionResult> Index()
         {
             var aircrafts = await _repositoryAircraft.GetAllAsync(
                 includes: new Expression<Func<Aircraft, object>>[]
                 {
-                    x => x.Airline!
+                    x => x.Airline!,
+                    x => x.BaseAirport!
                 });
 
             return View(aircrafts);
         }
 
-        // GET: Admin/Aircraft/Details/5
+        // GET: Admin/Aircrafts/Details/5
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {
@@ -52,7 +77,8 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                 x => x.Id == id,
                 new Expression<Func<Aircraft, object>>[]
                 {
-                    x => x.Airline!
+                    x => x.Airline!,
+                    x => x.BaseAirport!
                 });
 
             if (aircraft == null)
@@ -71,7 +97,10 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                 RegistrationNumber = aircraft.RegistrationNumber,
                 Model = aircraft.Model,
                 Capacity = aircraft.Capacity,
-                AirlineName = aircraft.Airline?.Name ?? "Not specified"
+                AirlineName = aircraft.Airline?.Name ?? "Not specified",
+
+                // Base Airport
+                BaseAirportName = aircraft.BaseAirport?.Name ?? "Not specified"
             };
 
             foreach (var aircraftClass in aircraftClasses)
@@ -93,22 +122,29 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             return View(model);
         }
 
-        // GET: Admin/Aircraft/Create
+        // GET: Admin/Aircrafts/Create
         [HttpGet]
         public async Task<IActionResult> Create()
         {
-            ViewBag.Airlines = await _repositoryAirline.GetAllAsync();
+            await LoadDropdowns();
             return View();
         }
 
-        // POST: Admin/Aircraft/Create
+        // POST: Admin/Aircrafts/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Aircraft aircraft)
         {
+            if (!await AirportExists(aircraft.BaseAirportId))
+            {
+                ModelState.AddModelError(
+                    nameof(aircraft.BaseAirportId),
+                    "Please select a valid base airport.");
+            }
+
             if (!ModelState.IsValid)
             {
-                ViewBag.Airlines = await _repositoryAirline.GetAllAsync();
+                await LoadDropdowns();
                 return View(aircraft);
             }
 
@@ -122,18 +158,19 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                     string.Empty,
                     "Unable to save the aircraft.");
 
-                ViewBag.Airlines = await _repositoryAirline.GetAllAsync();
+                await LoadDropdowns();
                 return View(aircraft);
             }
 
             await _activityLogService.LogAsync(
-                "AircraftController",
+                "AircraftsController",
                 "Create",
                 "Aircraft",
                 aircraft.Id.ToString(),
                 $"Created aircraft: {aircraft.Model}, " +
                 $"Registration: {aircraft.RegistrationNumber}, " +
-                $"Capacity: {aircraft.Capacity}."
+                $"Capacity: {aircraft.Capacity}, " +
+                $"Base Airport ID: {aircraft.BaseAirportId}."
             );
 
             TempData["Success"] = "Aircraft created successfully.";
@@ -141,7 +178,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // GET: Admin/Aircraft/Edit/5
+        // GET: Admin/Aircrafts/Edit/5
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -151,12 +188,12 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             if (aircraft == null)
                 return NotFound();
 
-            ViewBag.Airlines = await _repositoryAirline.GetAllAsync();
+            await LoadDropdowns();
 
             return View(aircraft);
         }
 
-        // POST: Admin/Aircraft/Edit/5
+        // POST: Admin/Aircrafts/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, Aircraft aircraft)
@@ -164,9 +201,16 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             if (id != aircraft.Id)
                 return NotFound();
 
+            if (!await AirportExists(aircraft.BaseAirportId))
+            {
+                ModelState.AddModelError(
+                    nameof(aircraft.BaseAirportId),
+                    "Please select a valid base airport.");
+            }
+
             if (!ModelState.IsValid)
             {
-                ViewBag.Airlines = await _repositoryAirline.GetAllAsync();
+                await LoadDropdowns();
                 return View(aircraft);
             }
 
@@ -180,7 +224,8 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             var aircraftClasses = await _repositoryAircraftClass.GetAllAsync(
                 x => x.AircraftId == id);
 
-            var allocatedSeats = aircraftClasses.Sum(x => x.NumberOfSeats);
+            var allocatedSeats = aircraftClasses.Sum(
+                x => x.NumberOfSeats);
 
             if (aircraft.Capacity < allocatedSeats)
             {
@@ -189,35 +234,27 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                     $"Capacity cannot be less than the {allocatedSeats} " +
                     "seats already allocated to this aircraft.");
 
-                ViewBag.Airlines = await _repositoryAirline.GetAllAsync();
+                await LoadDropdowns();
                 return View(aircraft);
             }
 
             existingAircraft.AirlineId = aircraft.AirlineId;
+            existingAircraft.BaseAirportId = aircraft.BaseAirportId;
             existingAircraft.RegistrationNumber = aircraft.RegistrationNumber;
             existingAircraft.Model = aircraft.Model;
             existingAircraft.Capacity = aircraft.Capacity;
 
-            var result = await _repositoryAircraft.CommitAsync();
-
-            if (result < 0)
-            {
-                ModelState.AddModelError(
-                    string.Empty,
-                    "Unable to update the aircraft.");
-
-                ViewBag.Airlines = await _repositoryAirline.GetAllAsync();
-                return View(aircraft);
-            }
+            await _repositoryAircraft.CommitAsync();
 
             await _activityLogService.LogAsync(
-                "AircraftController",
+                "AircraftsController",
                 "Edit",
                 "Aircraft",
                 existingAircraft.Id.ToString(),
                 $"Updated aircraft: {existingAircraft.Model}, " +
                 $"Registration: {existingAircraft.RegistrationNumber}, " +
-                $"Capacity: {existingAircraft.Capacity}."
+                $"Capacity: {existingAircraft.Capacity}, " +
+                $"Base Airport ID: {existingAircraft.BaseAirportId}."
             );
 
             TempData["Success"] = "Aircraft updated successfully.";
@@ -225,7 +262,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // GET: Admin/Aircraft/Delete/5
+        // GET: Admin/Aircrafts/Delete/5
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
@@ -238,7 +275,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
             return View(aircraft);
         }
 
-        // POST: Admin/Aircraft/Delete/5
+        // POST: Admin/Aircrafts/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
@@ -269,7 +306,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
                 }
 
                 await _activityLogService.LogAsync(
-                    "AircraftController",
+                    "AircraftsController",
                     "Delete",
                     "Aircraft",
                     aircraftId,
@@ -279,7 +316,7 @@ namespace Flight_Booking_System.Areas.Admin.Controllers
 
                 TempData["Success"] = "Aircraft deleted successfully.";
             }
-            catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+            catch (DbUpdateException)
             {
                 TempData["Error"] =
                     "Unable to delete the aircraft because it is referenced by other records.";

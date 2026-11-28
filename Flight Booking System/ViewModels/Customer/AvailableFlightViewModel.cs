@@ -21,7 +21,6 @@ namespace Flight_Booking_System.ViewModels.Customer
         public DateTime DepartureDateTime { get; set; }
 
         public DateTime ArrivalDateTime { get; set; }
-
         public FlightStatus FlightStatus { get; set; }
     }
-}
+    }

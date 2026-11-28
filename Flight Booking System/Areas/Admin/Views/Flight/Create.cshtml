@@ -1,5 +1,4 @@
 ﻿@model Flight_Booking_System.Models.Flight
-
 @using Flight_Booking_System.Models.ENUM
 
 @{
@@ -12,15 +11,9 @@
     <!-- Page Header -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
-            <div class="text-muted small mb-2">
-                Flight Operations / Flights / Create
-            </div>
-
+            <div class="text-muted small mb-2">Flight Operations / Flights / Create</div>
             <h2 class="fw-bold mb-1">Create New Flight</h2>
-
-            <p class="text-muted mb-0">
-                Add a new flight and configure its schedule and details.
-            </p>
+            <p class="text-muted mb-0">Add a new flight and configure its schedule and details.</p>
         </div>
 
         <a asp-area="Admin"
@@ -32,7 +25,7 @@
         </a>
     </div>
 
-    <!-- Create Flight Card -->
+    <!-- Flight Form Card -->
     <div class="card border-0 shadow-sm flight-form-card">
 
         <div class="card-header bg-white border-0 p-4">
@@ -44,7 +37,6 @@
 
                 <div>
                     <h5 class="fw-bold mb-1">Flight Information</h5>
-
                     <p class="text-muted small mb-0">
                         Enter the required information below.
                     </p>
@@ -59,8 +51,12 @@
                   asp-controller="Flight"
                   asp-action="Create"
                   method="post"
-                  id="createFlightForm">
+                  id="createFlightForm"
+                  data-check-url="@Url.Action("CheckAvailability", "Flight", new { area = "Admin" })">
 
+                @Html.AntiForgeryToken()
+
+                <!-- Validation Summary -->
                 <div asp-validation-summary="ModelOnly"
                      class="alert alert-danger"
                      role="alert">
@@ -76,13 +72,11 @@
 
                     <div class="row g-4">
 
-                        <!-- Flight Number -->
                         <div class="col-12 col-md-6">
 
                             <label asp-for="FlightNumber"
                                    class="form-label fw-semibold">
-                                Flight Number
-                                <span class="text-danger">*</span>
+                                Flight Number <span class="text-danger">*</span>
                             </label>
 
                             <input asp-for="FlightNumber"
@@ -90,18 +84,15 @@
                                    placeholder="Enter flight number" />
 
                             <span asp-validation-for="FlightNumber"
-                                  class="text-danger small">
-                            </span>
+                                  class="text-danger small"></span>
 
                         </div>
 
-                        <!-- Flight Status -->
                         <div class="col-12 col-md-6">
 
                             <label asp-for="FlightStatus"
                                    class="form-label fw-semibold">
-                                Flight Status
-                                <span class="text-danger">*</span>
+                                Flight Status <span class="text-danger">*</span>
                             </label>
 
                             <select asp-for="FlightStatus"
@@ -126,8 +117,7 @@
                             </select>
 
                             <span asp-validation-for="FlightStatus"
-                                  class="text-danger small">
-                            </span>
+                                  class="text-danger small"></span>
 
                         </div>
 
@@ -136,7 +126,7 @@
 
                 <hr class="my-4" />
 
-                <!-- Aircraft and Airline -->
+                <!-- Aircraft & Airline -->
                 <div class="flight-form-section mb-4">
 
                     <div class="flight-section-title mb-3">
@@ -146,13 +136,11 @@
 
                     <div class="row g-4">
 
-                        <!-- Aircraft -->
                         <div class="col-12 col-md-6">
 
                             <label asp-for="AircraftId"
                                    class="form-label fw-semibold">
-                                Aircraft
-                                <span class="text-danger">*</span>
+                                Aircraft <span class="text-danger">*</span>
                             </label>
 
                             <select asp-for="AircraftId"
@@ -164,18 +152,15 @@
                             </select>
 
                             <span asp-validation-for="AircraftId"
-                                  class="text-danger small">
-                            </span>
+                                  class="text-danger small"></span>
 
                         </div>
 
-                        <!-- Airline -->
                         <div class="col-12 col-md-6">
 
                             <label asp-for="AirlineId"
                                    class="form-label fw-semibold">
-                                Airline
-                                <span class="text-danger">*</span>
+                                Airline <span class="text-danger">*</span>
                             </label>
 
                             <select asp-for="AirlineId"
@@ -187,8 +172,7 @@
                             </select>
 
                             <span asp-validation-for="AirlineId"
-                                  class="text-danger small">
-                            </span>
+                                  class="text-danger small"></span>
 
                         </div>
 
@@ -207,13 +191,11 @@
 
                     <div class="row g-4">
 
-                        <!-- Route -->
                         <div class="col-12 col-md-6">
 
                             <label asp-for="RouteId"
                                    class="form-label fw-semibold">
-                                Flight Route
-                                <span class="text-danger">*</span>
+                                Flight Route <span class="text-danger">*</span>
                             </label>
 
                             <select asp-for="RouteId"
@@ -225,28 +207,25 @@
                             </select>
 
                             <span asp-validation-for="RouteId"
-                                  class="text-danger small">
-                            </span>
+                                  class="text-danger small"></span>
 
                         </div>
 
-                        <!-- Day of Week -->
                         <div class="col-12 col-md-6">
 
                             <label asp-for="DayOfWeek"
                                    class="form-label fw-semibold">
                                 Day of Week
-                                <span class="text-danger">*</span>
                             </label>
 
                             <select asp-for="DayOfWeek"
                                     asp-items="Html.GetEnumSelectList<DayOfWeek>()"
-                                    class="form-select">
+                                    class="form-select"
+                                    id="DayOfWeek">
                             </select>
 
                             <span asp-validation-for="DayOfWeek"
-                                  class="text-danger small">
-                            </span>
+                                  class="text-danger small"></span>
 
                             <small class="text-muted">
                                 Automatically calculated from departure date.
@@ -269,7 +248,6 @@
 
                     <div class="row g-4">
 
-                        <!-- Departure -->
                         <div class="col-12 col-md-6">
 
                             <label asp-for="DepartureDateTime"
@@ -281,15 +259,14 @@
                             <input asp-for="DepartureDateTime"
                                    type="datetime-local"
                                    class="form-control"
-                                   id="DepartureDateTime" />
+                                   id="DepartureDateTime"
+                                   step="60" />
 
                             <span asp-validation-for="DepartureDateTime"
-                                  class="text-danger small">
-                            </span>
+                                  class="text-danger small"></span>
 
                         </div>
 
-                        <!-- Arrival -->
                         <div class="col-12 col-md-6">
 
                             <label asp-for="ArrivalDateTime"
@@ -301,11 +278,11 @@
                             <input asp-for="ArrivalDateTime"
                                    type="datetime-local"
                                    class="form-control"
-                                   id="ArrivalDateTime" />
+                                   id="ArrivalDateTime"
+                                   step="60" />
 
                             <span asp-validation-for="ArrivalDateTime"
-                                  class="text-danger small">
-                            </span>
+                                  class="text-danger small"></span>
 
                         </div>
 
@@ -362,211 +339,6 @@
 
     <partial name="_ValidationScriptsPartial" />
 
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-
-            const aircraft = document.getElementById("AircraftId");
-            const airline = document.getElementById("AirlineId");
-            const route = document.getElementById("RouteId");
-
-            const departure =
-                document.getElementById("DepartureDateTime");
-
-            const arrival =
-                document.getElementById("ArrivalDateTime");
-
-            const dayOfWeek =
-                document.getElementById("DayOfWeek");
-
-            const checkButton =
-                document.getElementById("checkAvailabilityBtn");
-
-            const result =
-                document.getElementById("availabilityResult");
-
-            const form =
-                document.getElementById("createFlightForm");
-
-            const checkUrl =
-                '@Url.Action("CheckAvailability", "Flight", new { area = "Admin" })';
-
-            let availabilityConfirmed = false;
-
-            function resetAvailability() {
-
-                availabilityConfirmed = false;
-
-                result.style.display = "none";
-                result.textContent = "";
-            }
-
-            // Calculate DayOfWeek from departure date.
-            function updateDayOfWeek() {
-
-                if (!departure.value)
-                    return;
-
-                const selectedDate =
-                    new Date(departure.value);
-
-                if (isNaN(selectedDate.getTime()))
-                    return;
-
-                dayOfWeek.value =
-                    selectedDate.getDay().toString();
-            }
-
-            // Reset availability whenever flight data changes.
-            [
-                aircraft,
-                airline,
-                route,
-                departure,
-                arrival
-            ].forEach(function (element) {
-
-                element.addEventListener("change", function () {
-
-                    resetAvailability();
-
-                    if (element === departure)
-                        updateDayOfWeek();
-
-                });
-
-            });
-
-            // Check aircraft availability.
-            checkButton.addEventListener("click", async function () {
-
-                resetAvailability();
-
-                if (!aircraft.value ||
-                    !airline.value ||
-                    !route.value ||
-                    !departure.value ||
-                    !arrival.value) {
-
-                    result.className =
-                        "alert alert-warning mt-3";
-
-                    result.textContent =
-                        "Please complete all flight information first.";
-
-                    result.style.display = "block";
-
-                    return;
-                }
-
-                updateDayOfWeek();
-
-                checkButton.disabled = true;
-
-                checkButton.innerHTML =
-                    '<span class="spinner-border spinner-border-sm me-2"></span>Checking...';
-
-                try {
-
-                    const url = new URL(
-                        checkUrl,
-                        window.location.origin
-                    );
-
-                    url.searchParams.set(
-                        "aircraftId",
-                        aircraft.value
-                    );
-
-                    url.searchParams.set(
-                        "airlineId",
-                        airline.value
-                    );
-
-                    url.searchParams.set(
-                        "routeId",
-                        route.value
-                    );
-
-                    url.searchParams.set(
-                        "departureDateTime",
-                        departure.value
-                    );
-
-                    url.searchParams.set(
-                        "arrivalDateTime",
-                        arrival.value
-                    );
-
-                    const response = await fetch(url);
-
-                    if (!response.ok)
-                        throw new Error("Availability check failed.");
-
-                    const data = await response.json();
-
-                    result.className = data.available
-                        ? "alert alert-success mt-3"
-                        : "alert alert-danger mt-3";
-
-                    result.textContent = data.message;
-
-                    result.style.display = "block";
-
-                    availabilityConfirmed = data.available;
-
-                }
-                catch (error) {
-
-                    result.className =
-                        "alert alert-danger mt-3";
-
-                    result.textContent =
-                        "Unable to check availability. Please try again.";
-
-                    result.style.display = "block";
-
-                    availabilityConfirmed = false;
-
-                    console.error(error);
-
-                }
-                finally {
-
-                    checkButton.disabled = false;
-
-                    checkButton.innerHTML =
-                        '<i class="bi bi-calendar-check me-2"></i> Check Availability';
-
-                }
-
-            });
-
-            // Prevent submission without a successful availability check.
-            form.addEventListener("submit", function (event) {
-
-                if (!availabilityConfirmed) {
-
-                    event.preventDefault();
-
-                    result.className =
-                        "alert alert-warning mt-3";
-
-                    result.textContent =
-                        "Please check aircraft availability before saving.";
-
-                    result.style.display = "block";
-
-                    result.scrollIntoView({
-                        behavior: "smooth",
-                        block: "center"
-                    });
-
-                }
-
-            });
-
-            updateDayOfWeek();
-
-        });
-    </script>
+    <script src="~/js/admin/flight-create.js"
+            asp-append-version="true"></script>
 }
